@@ -19,13 +19,19 @@ def test_finance_catalog_lists_all_tables(finance_db_path):
     response = client.get("/finance/catalog")
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 6
-    assert {table["layer"] for table in payload} == {"ods", "dwd"}
+    assert len(payload) == 10
+    assert {table["layer"] for table in payload} == {"ods", "dwd", "dws", "ads"}
 
     dwd = client.get("/finance/catalog?layer=dwd").json()
     assert {table["table_name"] for table in dwd} == {"dwd_users", "dwd_accounts", "dwd_transactions"}
 
-    assert client.get("/finance/catalog?layer=ads").status_code == 404
+    ads = client.get("/finance/catalog?layer=ads").json()
+    assert {table["table_name"] for table in ads} == {
+        "ads_daily_transaction_summary",
+        "ads_user_transaction_stats",
+    }
+
+    assert client.get("/finance/catalog?layer=missing").status_code == 404
 
 
 def test_finance_table_schema_and_profile(finance_db_path):
@@ -50,7 +56,7 @@ def test_finance_rules_listing_and_filtering(finance_db_path):
     response = client.get("/finance/rules")
     assert response.status_code == 200
     rules = response.json()
-    assert len(rules) == 16
+    assert len(rules) == 24
     assert any(rule["rule_id"] == "FIN-PK-003" for rule in rules)
 
     transaction_rules = client.get("/finance/rules?table_name=ods_transactions").json()
@@ -59,6 +65,10 @@ def test_finance_rules_listing_and_filtering(finance_db_path):
 
     scd2_rules = client.get("/finance/rules?rule_type=scd2").json()
     assert {rule["rule_id"] for rule in scd2_rules} == {"FIN-SCD-013", "FIN-SCD-014", "FIN-SCD-015"}
+
+    cross_rules = client.get("/finance/rules?rule_type=cross_table").json()
+    assert len(cross_rules) == 8
+    assert {"FIN-XCHK-101", "FIN-XCHK-108"} <= {rule["rule_id"] for rule in cross_rules}
 
     assert client.get("/finance/rules?rule_type=not_a_type").status_code == 422
 
@@ -87,14 +97,16 @@ def test_finance_quality_run_round_trip(finance_db_path):
     run = response.json()
 
     assert run["status"] == "FAIL"
-    assert run["quality_score"] == 9
-    assert run["abnormal_record_count"] == 13
-    assert run["total_rules"] == 16
-    assert len(run["results"]) == 16
+    assert run["quality_score"] == 13
+    assert run["abnormal_record_count"] == 22
+    assert run["total_rules"] == 24
+    assert len(run["results"]) == 24
     assert {result["rule_id"] for result in run["results"]} >= {
         "FIN-SCH-001",
         "FIN-PK-003",
         "FIN-SCD-015",
+        "FIN-XCHK-101",
+        "FIN-XCHK-108",
     }
 
     detail = client.get(f"/finance/quality-runs/{run['run_id']}")
@@ -121,3 +133,43 @@ def test_finance_quality_run_rejects_unknown_scope(finance_db_path):
     unknown_rule = client.post("/finance/quality-runs", json={"rule_ids": ["FIN-NOT-EXIST"]})
     assert unknown_rule.status_code == 404
     assert "Unknown or out-of-scope rule" in unknown_rule.json()["detail"]
+
+
+def test_finance_consistency_endpoint(finance_db_path):
+    response = client.get("/finance/consistency")
+    assert response.status_code == 200
+    payload = response.json()
+
+    assert payload["status"] == "FAIL"
+    assert payload["check_count"] == 8
+    assert payload["passed_count"] == 2
+    assert payload["failed_count"] == 6
+    assert str(payload["date_from"]) == "2026-07-30"
+    assert str(payload["date_to"]) == "2026-08-06"
+    checks = {check["rule_id"]: check for check in payload["checks"]}
+    assert checks["FIN-XCHK-103"]["status"] == "PASS"
+    assert checks["FIN-XCHK-105"]["status"] == "FAIL"
+    assert checks["FIN-XCHK-108"]["evidence"]["missing_dates"] == ["2026-08-05"]
+
+    ranged = client.get("/finance/consistency?date_from=2026-08-01&date_to=2026-08-06")
+    assert ranged.status_code == 200
+    assert str(ranged.json()["date_from"]) == "2026-08-01"
+    assert client.get("/finance/consistency?date_from=2026-08-06&date_to=2026-08-01").status_code == 422
+
+
+def test_finance_lineage_endpoints(finance_db_path):
+    response = client.get("/finance/lineage")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["layers"] == ["ods", "dwd", "dws", "ads"]
+    assert len(payload["nodes"]) == 10
+    assert len(payload["edges"]) == 8
+
+    impact = client.get("/finance/lineage/impact?table=ods_transactions")
+    assert impact.status_code == 200
+    impact_payload = impact.json()
+    assert impact_payload["severity"] == "CRITICAL"
+    assert "ads_daily_transaction_summary" in impact_payload["downstream_tables"]
+    assert "FIN-XCHK-101" in impact_payload["affected_rules"]
+
+    assert client.get("/finance/lineage/impact?table=missing").status_code == 404

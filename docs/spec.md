@@ -112,6 +112,25 @@ curl -X POST http://127.0.0.1:8000/postgres/support-tickets/agent-report
 curl -X POST http://127.0.0.1:8000/datasets/orders_daily/incident-report.md
 ```
 
+## Finance Warehouse (Phase 1 + Phase 2)
+
+The finance track adds a SQLite-backed warehouse and a deterministic quality engine:
+
+- ODS: `ods_users`, `ods_accounts`, `ods_transactions`
+- DWD: `dwd_users` (SCD2), `dwd_accounts`, `dwd_transactions`
+- DWS: `dws_daily_transaction_summary`, `dws_user_transaction_stats`
+- ADS: `ads_daily_transaction_summary`, `ads_user_transaction_stats`
+
+Rules are defined in `app/quality_rules.py` with `rule_id`, `rule_name`, `table_name`,
+`column_name`, `rule_type`, `severity`, `threshold`, `description`, and `enabled`.
+SQL rules run through `app/sql_checks.py`. Eight cross-layer rules run through
+`app/consistency_checker.py` and cover ODS/DWD counts and amounts, DWD/DWS and
+DWD/ADS daily metrics, user aggregates, and partition coverage.
+
+`app/data_lineage.py` exposes the warehouse DAG and downstream impact analysis.
+Phase 1 and Phase 2 keep quality runs in memory; durable persistence and quarantine
+are Phase 3 work.
+
 ## Quality Bar
 
 - Tests must pass locally and in CI.

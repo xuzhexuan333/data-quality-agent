@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any, Literal
 
@@ -299,3 +299,87 @@ class FinancialTableProfile(BaseModel):
     column_count: int
     generated_at: datetime
     columns: list[FinancialColumnProfile] = Field(default_factory=list)
+
+
+class MetricComparison(BaseModel):
+    metric: str
+    source_table: str
+    target_table: str
+    source_value: float
+    target_value: float
+    difference: float
+    tolerance: float
+    passed: bool
+
+
+class ConsistencyDifference(BaseModel):
+    dimension: str
+    key: str
+    metric: str
+    source_value: float
+    target_value: float
+    difference: float
+    tolerance: float
+    reason_candidates: list[str] = Field(default_factory=list)
+
+
+class ConsistencyCheckResult(BaseModel):
+    rule_id: str
+    rule_name: str
+    status: Literal["PASS", "FAIL", "ERROR"]
+    source_layer: str
+    source_table: str
+    target_layer: str
+    target_table: str
+    compared_rows: int
+    difference_count: int
+    metrics: list[MetricComparison] = Field(default_factory=list)
+    differences: list[ConsistencyDifference] = Field(default_factory=list)
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    lineage_paths: list[list[str]] = Field(default_factory=list)
+    duration_ms: int = 0
+    error: str | None = None
+
+
+class ConsistencyReport(BaseModel):
+    as_of: datetime
+    date_from: date
+    date_to: date
+    generated_at: datetime
+    status: Literal["PASS", "FAIL", "ERROR"]
+    check_count: int
+    passed_count: int
+    failed_count: int
+    error_count: int = 0
+    checks: list[ConsistencyCheckResult] = Field(default_factory=list)
+
+
+class LineageNode(BaseModel):
+    table_name: str
+    layer: str
+    description: str
+    row_count: int = 0
+
+
+class LineageEdge(BaseModel):
+    source_table: str
+    target_table: str
+    transform: str
+    sql_file: str
+    description: str
+
+
+class LineageGraph(BaseModel):
+    layers: list[str] = Field(default_factory=list)
+    nodes: list[LineageNode] = Field(default_factory=list)
+    edges: list[LineageEdge] = Field(default_factory=list)
+
+
+class LineageImpact(BaseModel):
+    table_name: str
+    layer: str
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    downstream_tables: list[str] = Field(default_factory=list)
+    affected_rules: list[str] = Field(default_factory=list)
+    lineage_paths: list[list[str]] = Field(default_factory=list)
+    summary: str

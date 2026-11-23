@@ -4,17 +4,22 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.consistency_checker import ConsistencyChecker
+from app.data_lineage import build_lineage_graph, impact_for_table
 from app.financial_checks import FinancialQualityEngine
 from app.financial_data import FIN_AS_OF, FinanceRepository, list_layers
 from app.financial_profiler import FinancialProfiler
 from app.models import (
+    ConsistencyReport,
     FinancialTableProfile,
+    LineageGraph,
+    LineageImpact,
     QualityRule,
     QualityRunResult,
     QualityRunSummary,
@@ -168,6 +173,35 @@ def list_rules(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"Unknown rule_type: {rule_type}") from exc
     return filter_rules(table_name=table_name, rule_type=parsed_type, enabled=enabled)
+
+
+@router.get("/consistency", response_model=ConsistencyReport)
+def get_consistency(
+    as_of: datetime = Query(default=FIN_AS_OF),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+):
+    try:
+        return ConsistencyChecker(get_finance_repository()).run(
+            as_of=as_of,
+            date_from=date_from,
+            date_to=date_to,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/lineage", response_model=LineageGraph)
+def get_lineage():
+    return build_lineage_graph(get_finance_repository())
+
+
+@router.get("/lineage/impact", response_model=LineageImpact)
+def get_lineage_impact(table: str = Query(min_length=1)):
+    try:
+        return impact_for_table(get_finance_repository(), table)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.patch("/rules/{rule_id}", response_model=QualityRule)

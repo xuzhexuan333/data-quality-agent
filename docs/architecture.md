@@ -145,7 +145,7 @@ Good extension points:
 
 Avoid mixing these layers in one large change. A good PR should usually update one dataset, one check, one report behavior, or one dashboard interaction.
 
-## Finance Track (Phase 1)
+## Finance Track (Phase 1 + Phase 2)
 
 The finance track adds a second, SQL-first pipeline alongside the legacy pipeline:
 
@@ -154,20 +154,39 @@ data/finance/ods/*.csv
   -> SQLite ods_* tables (bootstrap only)
   -> data/finance/sql/002_dwd.sql
   -> dwd_* tables
-  -> quality_rules.py (16 typed rules)
-  -> sql_checks.py (15 SQL implementations)
+  -> data/finance/sql/003_dws.sql
+  -> dws_daily_transaction_summary / dws_user_transaction_stats
+  -> data/finance/sql/004_ads.sql
+  -> ads_daily_transaction_summary / ads_user_transaction_stats
+  -> quality_rules.py (24 typed rules)
+       ├─ sql_checks.py (15 row/aggregate rules)
+       ├─ financial_checks.py schema rule
+       └─ consistency_checker.py (8 cross-layer rules)
   -> financial_checks.py (scoring and RuleResult)
   -> QualityRunResult
+```
+
+Cross-layer checks compare daily counts and amounts, user aggregates, and partition
+coverage. `data_lineage.py` provides the warehouse DAG, upstream/downstream walks,
+and impact analysis for each table. The consistency and lineage APIs are:
+
+```text
+GET /finance/consistency
+GET /finance/lineage
+GET /finance/lineage/impact?table=ods_transactions
 ```
 
 Key boundaries:
 
 - CSV seed files are read only during bootstrap; runtime requests read SQLite.
-- Rule execution and profiling use read-only SQLite connections.
-- `FIN-SCH-001` is a schema check driven by metadata; the other 15 rules use SQL.
+- Rule execution, profiling, consistency, and lineage reads use read-only SQLite connections.
+- `FIN-SCH-001` is a schema check driven by metadata; the other rules use SQL or
+  deterministic cross-layer comparisons.
 - Scoring is severity-weighted and reproducible for a fixed `as_of` timestamp.
-- Phase 1 keeps quality runs in memory; Phase 3 adds durable quality metadata and
-  quarantine records.
+- Phase 1 and Phase 2 keep quality runs in memory; Phase 3 adds durable quality
+  metadata and quarantine records.
+- DWS is clean relative to DWD; the controlled defects live in the ADS publication
+  step and are documented in `data/finance/FAULTS.md`.
 
 The finance API is mounted by `app/financial_api.py`; legacy routes are unchanged.
 

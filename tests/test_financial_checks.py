@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections import defaultdict
 
 import pytest
 
@@ -27,6 +28,7 @@ def transaction(index: int = 1, **overrides):
 
 
 def clean_fixture(repo) -> None:
+    repo._build_derived_layers()
     repo.insert_rows(
         "ods_users",
         [
@@ -58,11 +60,88 @@ def clean_fixture(repo) -> None:
                 )
             )
     repo.insert_rows("ods_transactions", rows)
+    repo.insert_rows("dwd_transactions", [{**row, "load_date": "2026-08-08"} for row in rows])
     repo.insert_rows(
         "dwd_users",
         [
             {"user_id": "U1", "user_name": "User 1", "status": "ACTIVE", "valid_from": "2025-01-01T00:00:00", "valid_to": None, "is_current": 1, "version": 1, "updated_at": "2026-08-01T00:00:00"},
             {"user_id": "U2", "user_name": "User 2", "status": "ACTIVE", "valid_from": "2025-01-01T00:00:00", "valid_to": None, "is_current": 1, "version": 1, "updated_at": "2026-08-01T00:00:00"},
+        ],
+    )
+
+    daily: dict[str, dict[str, float]] = defaultdict(lambda: {"count": 0, "amount": 0.0})
+    users: dict[str, dict[str, object]] = defaultdict(lambda: {"count": 0, "amount": 0.0, "last": ""})
+    for row in rows:
+        day = str(row["transaction_time"])[:10]
+        daily[day]["count"] += 1
+        daily[day]["amount"] += float(row["amount"])
+        user = users[str(row["user_id"])]
+        user["count"] = int(user["count"]) + 1
+        user["amount"] = float(user["amount"]) + float(row["amount"])
+        user["last"] = max(str(user["last"]), str(row["transaction_time"]))
+
+    repo.insert_rows(
+        "dws_daily_transaction_summary",
+        [
+            {
+                "summary_date": day,
+                "currency": "CNY",
+                "transaction_count": int(values["count"]),
+                "success_count": int(values["count"]),
+                "failed_count": 0,
+                "refund_count": 0,
+                "pending_count": 0,
+                "total_amount": round(float(values["amount"]), 2),
+                "success_amount": round(float(values["amount"]), 2),
+                "updated_at": "2026-08-08T12:00:00Z",
+            }
+            for day, values in sorted(daily.items())
+        ],
+    )
+    repo.insert_rows(
+        "dws_user_transaction_stats",
+        [
+            {
+                "user_id": user_id,
+                "transaction_count": int(values["count"]),
+                "success_count": int(values["count"]),
+                "total_amount": round(float(values["amount"]), 2),
+                "success_amount": round(float(values["amount"]), 2),
+                "last_transaction_at": values["last"],
+                "updated_at": "2026-08-08T12:00:00Z",
+            }
+            for user_id, values in sorted(users.items())
+        ],
+    )
+    repo.insert_rows(
+        "ads_daily_transaction_summary",
+        [
+            {
+                "report_date": day,
+                "currency": "CNY",
+                "transaction_count": int(values["count"]),
+                "total_amount": round(float(values["amount"]), 2),
+                "avg_amount": round(float(values["amount"]) / int(values["count"]), 2),
+                "success_rate": 1.0,
+                "updated_at": "2026-08-08T12:00:00Z",
+            }
+            for day, values in sorted(daily.items())
+        ],
+    )
+    repo.insert_rows(
+        "ads_user_transaction_stats",
+        [
+            {
+                "user_id": user_id,
+                "transaction_count": int(values["count"]),
+                "total_amount": round(float(values["amount"]), 2),
+                "user_rank": rank,
+                "updated_at": "2026-08-08T12:00:00Z",
+            }
+            for rank, (user_id, values) in enumerate(
+                sorted(users.items(), key=lambda item: float(item[1]["amount"]), reverse=True),
+                start=1,
+            )
         ],
     )
 
@@ -73,9 +152,13 @@ def test_seeded_catalog_counts(seeded_repo):
     assert seeded_repo.table_count("ods_transactions") == 299
     assert seeded_repo.table_count("dwd_users") == 45
     assert seeded_repo.table_count("dwd_transactions") == 298
+    assert seeded_repo.table_count("dws_daily_transaction_summary") == 32
+    assert seeded_repo.table_count("dws_user_transaction_stats") == 41
+    assert seeded_repo.table_count("ads_daily_transaction_summary") == 28
+    assert seeded_repo.table_count("ads_user_transaction_stats") == 40
     schemas = seeded_repo.list_table_schemas()
-    assert len(schemas) == 6
-    assert {schema.layer for schema in schemas} == {"ods", "dwd"}
+    assert len(schemas) == 10
+    assert {schema.layer for schema in schemas} == {"ods", "dwd", "dws", "ads"}
     txn_schema = seeded_repo.get_table_schema("ods_transactions")
     assert txn_schema.primary_key == "transaction_id"
     assert any(column.name == "amount" for column in txn_schema.columns)
@@ -107,6 +190,14 @@ def test_seeded_run_hits_every_fault_class(seeded_repo):
     assert by_rule["FIN-SCH-001"].status == "PASS"
     assert by_rule["FIN-FRE-011"].status == "FAIL"
     assert by_rule["FIN-VOL-012"].status == "FAIL"
+    assert by_rule["FIN-XCHK-101"].status == "FAIL"
+    assert by_rule["FIN-XCHK-102"].status == "FAIL"
+    assert by_rule["FIN-XCHK-103"].status == "PASS"
+    assert by_rule["FIN-XCHK-104"].status == "PASS"
+    assert by_rule["FIN-XCHK-105"].status == "FAIL"
+    assert by_rule["FIN-XCHK-106"].status == "FAIL"
+    assert by_rule["FIN-XCHK-107"].status == "FAIL"
+    assert by_rule["FIN-XCHK-108"].status == "FAIL"
 
 
 def test_aggregate_rules_report_evidence(seeded_repo):
@@ -130,14 +221,14 @@ def test_score_status_and_abnormal_count(seeded_repo):
     run = FinancialQualityEngine(seeded_repo).run()
 
     assert run.status == "FAIL"
-    assert run.quality_score == 9
-    assert run.abnormal_record_count == 13
-    assert run.total_rules == 16
-    assert run.passed_rules == 1
-    assert run.failed_rules == 15
+    assert run.quality_score == 13
+    assert run.abnormal_record_count == 22
+    assert run.total_rules == 24
+    assert run.passed_rules == 3
+    assert run.failed_rules == 21
     assert run.skipped_rules == 0
     assert run.error_rules == 0
-    assert run.layer_scores == {"dwd": 0, "ods": 11}
+    assert run.layer_scores == {"ads": 0, "dwd": 0, "dws": 100, "ods": 11}
 
 
 def test_results_are_deterministic(seeded_repo):
@@ -344,6 +435,6 @@ def test_sql_catalog_covers_all_non_schema_rules():
     from app.quality_rules import all_rules
 
     for rule in all_rules():
-        if rule.rule_id == "FIN-SCH-001":
+        if rule.rule_id == "FIN-SCH-001" or rule.rule_type.value == "cross_table":
             continue
         assert rule.rule_id in SQL_CHECKS, rule.rule_id

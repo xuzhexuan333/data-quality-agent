@@ -13,11 +13,15 @@ and `/business-data`. The finance warehouse is exposed under `/finance`.
 
 ## Highlights
 
-- **SQL-first rule engine**: 16 typed rules across schema, null, uniqueness, range,
-  enum, foreign-key, freshness, volume, and SCD Type 2 checks
+- **SQL-first rule engine**: 24 typed rules across schema, null, uniqueness, range,
+  enum, foreign-key, freshness, volume, SCD Type 2, and cross-layer consistency checks
+- **Cross-layer reconciliation**: ODS ↔ DWD ↔ DWS ↔ ADS counts, amounts, user
+  aggregates, and date partitions
+- **Data lineage**: table-level graph with upstream/downstream impact analysis
 - **Pandas profiling**: missingness, unique counts, value distributions, numeric
   statistics, and invalid-value counts
-- **Financial warehouse**: ODS/DWD tables in SQLite, built from deterministic seed CSVs
+- **Financial warehouse**: ODS/DWD/DWS/ADS tables in SQLite, built from deterministic
+  seed CSVs
 - **Deterministic scoring**: severity-weighted rule pass rate with reproducible results
 - **Optional LLM agent**: tool calling for legacy datasets; uses no paid API by default
 - **Read-only by design**: quality checks, profiling, and API reads use SQLite read-only
@@ -38,17 +42,19 @@ Data sources
 Quality layer
   ├─ legacy: profiler.py / checks.py / agent.py / verifier.py
   └─ finance: quality_rules.py / sql_checks.py /
-              financial_checks.py / financial_profiler.py
+              financial_checks.py / financial_profiler.py /
+              consistency_checker.py / data_lineage.py
           │
           ▼
 Contracts and persistence
   ├─ QualityReport / AgentRunReport
   ├─ RunTraceStore (memory + optional SQLite)
-  └─ Finance QualityRunResult (Phase 1 in memory)
+  └─ Finance QualityRunResult (Phase 2 consistency included)
           │
           ▼
 Outputs
   ├─ FastAPI: /datasets, /business-data, /postgres, /finance
+  ├─ Finance consistency and lineage endpoints
   ├─ Markdown incident export
   └─ Browser dashboard at /dashboard
 ```
@@ -76,7 +82,8 @@ Then open:
 ### Finance warehouse
 
 The finance database defaults to `.data/financial_quality.sqlite` and is seeded
-automatically on first `/finance/*` request. To rebuild it explicitly:
+automatically on first `/finance/*` request. It contains ODS, DWD, DWS, and ADS
+tables. To rebuild it explicitly:
 
 ```bash
 python scripts/build_finance_seed.py
@@ -129,6 +136,9 @@ findings instead of a clean demo.
 | POST | `/finance/quality-runs` | Trigger a quality run |
 | GET | `/finance/quality-runs` | List runs |
 | GET | `/finance/quality-runs/{run_id}` | Run details and rule results |
+| GET | `/finance/consistency` | Cross-layer consistency report |
+| GET | `/finance/lineage` | Table-level lineage graph |
+| GET | `/finance/lineage/impact` | Downstream impact for a table |
 
 ## Quality Rules
 
@@ -137,7 +147,7 @@ findings instead of a clean demo.
 Schema drift, missing values, duplicate primary keys, freshness SLA, numeric
 outliers, negative values, and volume anomalies.
 
-### Finance rules (Phase 1)
+### Finance rules (Phase 1 + Phase 2)
 
 | Area | Rule IDs |
 | --- | --- |
@@ -148,6 +158,7 @@ outliers, negative values, and volume anomalies.
 | Freshness / volume | `FIN-FRE-011`, `FIN-VOL-012` |
 | SCD Type 2 | `FIN-SCD-013`, `FIN-SCD-014`, `FIN-SCD-015` |
 | Account domain | `FIN-ACC-016` |
+| Cross-layer | `FIN-XCHK-101` ~ `FIN-XCHK-108` |
 
 Every rule carries `rule_id`, `rule_name`, `table_name`, `column_name`, `rule_type`,
 `severity`, `threshold`, `description`, and `enabled`. Results include failed record
@@ -158,6 +169,38 @@ Scoring:
 ```text
 CRITICAL=4, HIGH=3, MEDIUM=2, LOW=1
 quality_score = round(100 × passed rule weight / participating rule weight)
+```
+
+## Cross-Layer Consistency
+
+`GET /finance/consistency` runs eight checks over the available date range:
+
+| Rule | Comparison |
+| --- | --- |
+| `FIN-XCHK-101` | ODS vs DWD transaction count by date/currency |
+| `FIN-XCHK-102` | ODS vs DWD transaction amount by date/currency |
+| `FIN-XCHK-103` | DWD vs DWS daily amount |
+| `FIN-XCHK-104` | DWD vs DWS daily count |
+| `FIN-XCHK-105` | DWD vs ADS daily amount |
+| `FIN-XCHK-106` | DWD vs ADS daily count |
+| `FIN-XCHK-107` | DWD vs ADS user aggregates |
+| `FIN-XCHK-108` | DWS vs ADS date partition coverage |
+
+The seeded warehouse intentionally includes:
+
+- an ODS duplicate removed by the DWD de-duplication step
+- a missing ADS partition for `2026-08-05`
+- one ADS daily row and one ADS user row using a SUCCESS-only filter
+
+The default seed therefore reports 2 passing and 6 failing consistency checks,
+with failed keys such as `2026-07-30|USD`, `2026-08-05|CNY`, and `U0002`.
+Every check returns numeric differences, reason candidates, and lineage paths.
+
+```bash
+curl http://127.0.0.1:8000/finance/consistency
+curl "http://127.0.0.1:8000/finance/consistency?date_from=2026-08-01&date_to=2026-08-06"
+curl http://127.0.0.1:8000/finance/lineage
+curl "http://127.0.0.1:8000/finance/lineage/impact?table=ods_transactions"
 ```
 
 ## Optional LLM Agent
@@ -182,7 +225,9 @@ app/
   business_data.py          Bounded CSV upload adapter
   business_rules.py         Source-cited business-rule retrieval
   checks.py                 Legacy deterministic checks
+  consistency_checker.py    ODS/DWD/DWS/ADS reconciliation
   data.py                   Built-in demo datasets
+  data_lineage.py           Lineage graph and impact analysis
   database.py               SQLite plumbing and read-only connections
   dashboard.py              Browser dashboard
   financial_api.py          /finance router
@@ -213,7 +258,8 @@ python -m pytest
 ```
 
 The core suite covers the legacy report pipeline, API contracts, traces, verifier,
-PostgreSQL adapter, finance rule engine, Pandas profiling, and finance API.
+PostgreSQL adapter, finance rule engine, Pandas profiling, cross-layer consistency,
+data lineage, and finance API.
 
 Generated verification artifacts:
 
@@ -238,7 +284,7 @@ demo.
 
 - **Phase 1 (done)**: finance ODS/DWD warehouse, SQL rule engine, Pandas profiling,
   `/finance` API
-- **Phase 2**: DWS/ADS layers, cross-layer consistency, data lineage
+- **Phase 2 (done)**: DWS/ADS layers, cross-layer consistency, data lineage
 - **Phase 3**: SQLite persistence for rules, runs, rule results, and quarantine records
 - **Phase 4**: finance tool-calling agent with read-only fix suggestions
 - **Phase 5**: finance dashboard pages for quality, quarantine, consistency, and agent

@@ -11,6 +11,8 @@ from typing import Any, Iterator, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "data" / "finance" / "sql" / "001_schema.sql"
 DWD_SQL_PATH = ROOT / "data" / "finance" / "sql" / "002_dwd.sql"
+DWS_SQL_PATH = ROOT / "data" / "finance" / "sql" / "003_dws.sql"
+ADS_SQL_PATH = ROOT / "data" / "finance" / "sql" / "004_ads.sql"
 DEFAULT_DB_PATH = ROOT / ".data" / "financial_quality.sqlite"
 
 

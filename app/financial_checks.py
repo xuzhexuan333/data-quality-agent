@@ -7,8 +7,10 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
+from app.consistency_checker import ConsistencyChecker
 from app.financial_data import FIN_AS_OF, FinanceRepository, TABLES
 from app.models import (
+    ConsistencyReport,
     QualityRule,
     QualityRunResult,
     RuleResult,
@@ -49,8 +51,11 @@ class FinancialQualityEngine:
 
         row_counts: dict[str, int] = {}
         results: list[RuleResult] = []
+        consistency_report = None
+        if any(rule.rule_type == RuleType.cross_table for rule in selected):
+            consistency_report = ConsistencyChecker(self.repository).run(as_of=effective_as_of)
         for rule in selected:
-            result = self._execute_rule(rule, effective_as_of, row_counts)
+            result = self._execute_rule(rule, effective_as_of, row_counts, consistency_report)
             results.append(result)
 
         finished_at = datetime.now(timezone.utc)
@@ -118,6 +123,7 @@ class FinancialQualityEngine:
         rule: QualityRule,
         as_of: datetime,
         row_counts: dict[str, int],
+        consistency_report: ConsistencyReport | None = None,
     ) -> RuleResult:
         started = time.perf_counter()
         try:
@@ -131,7 +137,9 @@ class FinancialQualityEngine:
                     evidence={"reason": "rule_disabled"},
                     started=started,
                 )
-            if rule.rule_id == "FIN-SCH-001":
+            if rule.rule_type == RuleType.cross_table:
+                outcome = self._run_cross_table_rule(rule, consistency_report)
+            elif rule.rule_id == "FIN-SCH-001":
                 outcome = self._run_schema_rule(rule)
             else:
                 spec = get_sql_check(rule.rule_id)
@@ -185,6 +193,53 @@ class FinancialQualityEngine:
                 "threshold": rule.threshold,
             },
         }
+
+    def _run_cross_table_rule(
+        self,
+        rule: QualityRule,
+        report: ConsistencyReport | None,
+    ) -> dict[str, Any]:
+        if report is None:
+            return {
+                "status": "ERROR",
+                "checked_count": 0,
+                "failed_count": 0,
+                "failed_record_keys": [],
+                "evidence": {"reason": "consistency_report_unavailable"},
+                "error": "Consistency report was not built for this run",
+            }
+        check = next((item for item in report.checks if item.rule_id == rule.rule_id), None)
+        if check is None:
+            return {
+                "status": "ERROR",
+                "checked_count": 0,
+                "failed_count": 0,
+                "failed_record_keys": [],
+                "evidence": {"reason": "consistency_check_not_found"},
+                "error": f"Consistency check not found for {rule.rule_id}",
+            }
+        evidence: dict[str, Any] = {
+            "threshold": rule.threshold,
+            "source_table": check.source_table,
+            "target_table": check.target_table,
+            "date_from": check.evidence.get("date_from"),
+            "date_to": check.evidence.get("date_to"),
+            "metrics": [metric.model_dump(mode="json") for metric in check.metrics],
+            "sample_differences": [difference.model_dump(mode="json") for difference in check.differences[:10]],
+            "lineage_paths": check.lineage_paths,
+        }
+        evidence.update({key: value for key, value in check.evidence.items() if key not in {"failed_keys", "sample_differences"}})
+        outcome: dict[str, Any] = {
+            "status": check.status,
+            "checked_count": check.compared_rows,
+            "failed_count": check.difference_count,
+            "failed_record_keys": list(check.evidence.get("failed_keys", []))[:200],
+            "evidence": evidence,
+        }
+        if check.status == "ERROR":
+            outcome["error"] = check.error or "Consistency check failed"
+        return outcome
+
 
     def _run_row_sql(
         self,

@@ -10,7 +10,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.database import DWD_SQL_PATH, ROOT, Database
+from app.database import ADS_SQL_PATH, DWD_SQL_PATH, DWS_SQL_PATH, ROOT, Database
 from app.models import TableColumn, TableSchema
 
 FIN_AS_OF = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
@@ -144,9 +144,74 @@ TABLES: dict[str, TableMeta] = {
         ),
         numeric_columns=("amount",),
     ),
+    "dws_daily_transaction_summary": TableMeta(
+        name="dws_daily_transaction_summary",
+        layer="dws",
+        description="Daily transaction count and amount summary derived from DWD transactions.",
+        primary_key="summary_date",
+        expected_columns=(
+            "summary_date",
+            "currency",
+            "transaction_count",
+            "success_count",
+            "failed_count",
+            "refund_count",
+            "pending_count",
+            "total_amount",
+            "success_amount",
+            "updated_at",
+        ),
+        numeric_columns=("transaction_count", "success_count", "failed_count", "refund_count", "pending_count", "total_amount", "success_amount"),
+    ),
+    "dws_user_transaction_stats": TableMeta(
+        name="dws_user_transaction_stats",
+        layer="dws",
+        description="User-level transaction aggregates derived from DWD transactions.",
+        primary_key="user_id",
+        expected_columns=(
+            "user_id",
+            "transaction_count",
+            "success_count",
+            "total_amount",
+            "success_amount",
+            "last_transaction_at",
+            "updated_at",
+        ),
+        numeric_columns=("transaction_count", "success_count", "total_amount", "success_amount"),
+    ),
+    "ads_daily_transaction_summary": TableMeta(
+        name="ads_daily_transaction_summary",
+        layer="ads",
+        description="Application-facing daily transaction metrics derived from DWS.",
+        primary_key="report_date",
+        expected_columns=(
+            "report_date",
+            "currency",
+            "transaction_count",
+            "total_amount",
+            "avg_amount",
+            "success_rate",
+            "updated_at",
+        ),
+        numeric_columns=("transaction_count", "total_amount", "avg_amount", "success_rate"),
+    ),
+    "ads_user_transaction_stats": TableMeta(
+        name="ads_user_transaction_stats",
+        layer="ads",
+        description="Application-facing user transaction metrics derived from DWS.",
+        primary_key="user_id",
+        expected_columns=(
+            "user_id",
+            "transaction_count",
+            "total_amount",
+            "user_rank",
+            "updated_at",
+        ),
+        numeric_columns=("transaction_count", "total_amount", "user_rank"),
+    ),
 }
 
-LAYERS: tuple[str, ...] = ("ods", "dwd")
+LAYERS: tuple[str, ...] = ("ods", "dwd", "dws", "ads")
 
 
 def list_layers() -> list[str]:
@@ -216,10 +281,12 @@ class FinanceRepository:
     # ----- seed / writes ---------------------------------------------------
 
     def ensure_seeded(self) -> bool:
-        if self.db.table_count("ods_transactions") > 0:
-            return False
-        self.bootstrap()
-        return True
+        if self.db.table_count("ods_transactions") == 0:
+            self.bootstrap()
+            return True
+        if not self._derived_layers_ready():
+            self._build_derived_layers()
+        return False
 
     def bootstrap(self, reset: bool = False) -> None:
         if reset:
@@ -230,11 +297,31 @@ class FinanceRepository:
             self._load_csv(connection, "ods_transactions", ODS_DIR / "transactions.csv")
             self._load_csv(connection, "dwd_users", DWD_DIR / "users.csv")
             connection.executescript(DWD_SQL_PATH.read_text(encoding="utf-8"))
+            connection.executescript(DWS_SQL_PATH.read_text(encoding="utf-8"))
+            connection.executescript(ADS_SQL_PATH.read_text(encoding="utf-8"))
+
+    def _derived_layers_ready(self) -> bool:
+        return all(
+            self.db.table_exists(table_name) and self.db.table_count(table_name) > 0
+            for table_name in ("dws_daily_transaction_summary", "ads_daily_transaction_summary")
+        )
+
+    def _build_derived_layers(self) -> None:
+        with self.db.connection() as connection:
+            connection.executescript(DWS_SQL_PATH.read_text(encoding="utf-8"))
+            connection.executescript(ADS_SQL_PATH.read_text(encoding="utf-8"))
 
     def _clear_warehouse(self) -> None:
         with self.db.connection() as connection:
+            existing = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
             for table_name in TABLES:
-                connection.execute(f'DELETE FROM "{table_name}"')
+                if table_name in existing:
+                    connection.execute(f'DELETE FROM "{table_name}"')
 
     def _load_csv(self, connection: Any, table_name: str, path: Path) -> int:
         meta = self.table_meta(table_name)

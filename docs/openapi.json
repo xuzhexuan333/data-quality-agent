@@ -359,6 +359,227 @@
         "title": "ColumnProfile",
         "type": "object"
       },
+      "ConsistencyCheckResult": {
+        "properties": {
+          "compared_rows": {
+            "title": "Compared Rows",
+            "type": "integer"
+          },
+          "difference_count": {
+            "title": "Difference Count",
+            "type": "integer"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/ConsistencyDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "object"
+          },
+          "lineage_paths": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Lineage Paths",
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricComparison"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          },
+          "source_layer": {
+            "title": "Source Layer",
+            "type": "string"
+          },
+          "source_table": {
+            "title": "Source Table",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_layer": {
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "target_table": {
+            "title": "Target Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_name",
+          "status",
+          "source_layer",
+          "source_table",
+          "target_layer",
+          "target_table",
+          "compared_rows",
+          "difference_count"
+        ],
+        "title": "ConsistencyCheckResult",
+        "type": "object"
+      },
+      "ConsistencyDifference": {
+        "properties": {
+          "difference": {
+            "title": "Difference",
+            "type": "number"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "reason_candidates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reason Candidates",
+            "type": "array"
+          },
+          "source_value": {
+            "title": "Source Value",
+            "type": "number"
+          },
+          "target_value": {
+            "title": "Target Value",
+            "type": "number"
+          },
+          "tolerance": {
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dimension",
+          "key",
+          "metric",
+          "source_value",
+          "target_value",
+          "difference",
+          "tolerance"
+        ],
+        "title": "ConsistencyDifference",
+        "type": "object"
+      },
+      "ConsistencyReport": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "check_count": {
+            "title": "Check Count",
+            "type": "integer"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ConsistencyCheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "error_count": {
+            "default": 0,
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "passed_count": {
+            "title": "Passed Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "date_from",
+          "date_to",
+          "generated_at",
+          "status",
+          "check_count",
+          "passed_count",
+          "failed_count"
+        ],
+        "title": "ConsistencyReport",
+        "type": "object"
+      },
       "DatasetMemorySummary": {
         "properties": {
           "dataset_id": {
@@ -798,6 +1019,200 @@
           }
         },
         "title": "LLMAssessment",
+        "type": "object"
+      },
+      "LineageEdge": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "source_table": {
+            "title": "Source Table",
+            "type": "string"
+          },
+          "sql_file": {
+            "title": "Sql File",
+            "type": "string"
+          },
+          "target_table": {
+            "title": "Target Table",
+            "type": "string"
+          },
+          "transform": {
+            "title": "Transform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_table",
+          "target_table",
+          "transform",
+          "sql_file",
+          "description"
+        ],
+        "title": "LineageEdge",
+        "type": "object"
+      },
+      "LineageGraph": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/LineageEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LineageNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "title": "LineageGraph",
+        "type": "object"
+      },
+      "LineageImpact": {
+        "properties": {
+          "affected_rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Rules",
+            "type": "array"
+          },
+          "downstream_tables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Downstream Tables",
+            "type": "array"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "lineage_paths": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Lineage Paths",
+            "type": "array"
+          },
+          "severity": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_name",
+          "layer",
+          "severity",
+          "summary"
+        ],
+        "title": "LineageImpact",
+        "type": "object"
+      },
+      "LineageNode": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "row_count": {
+            "default": 0,
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_name",
+          "layer",
+          "description"
+        ],
+        "title": "LineageNode",
+        "type": "object"
+      },
+      "MetricComparison": {
+        "properties": {
+          "difference": {
+            "title": "Difference",
+            "type": "number"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "source_table": {
+            "title": "Source Table",
+            "type": "string"
+          },
+          "source_value": {
+            "title": "Source Value",
+            "type": "number"
+          },
+          "target_table": {
+            "title": "Target Table",
+            "type": "string"
+          },
+          "target_value": {
+            "title": "Target Value",
+            "type": "number"
+          },
+          "tolerance": {
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric",
+          "source_table",
+          "target_table",
+          "source_value",
+          "target_value",
+          "difference",
+          "tolerance",
+          "passed"
+        ],
+        "title": "MetricComparison",
         "type": "object"
       },
       "QualityFinding": {
@@ -2112,6 +2527,148 @@
           }
         },
         "summary": "Get Catalog",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/consistency": {
+      "get": {
+        "operationId": "get_consistency_finance_consistency_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "default": "2026-08-08T12:00:00Z",
+              "format": "date-time",
+              "title": "As Of",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsistencyReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Consistency",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/lineage": {
+      "get": {
+        "operationId": "get_lineage_finance_lineage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageGraph"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Lineage",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/lineage/impact": {
+      "get": {
+        "operationId": "get_lineage_impact_finance_lineage_impact_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "table",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Table",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageImpact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Lineage Impact",
         "tags": [
           "finance"
         ]

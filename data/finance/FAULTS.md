@@ -1,6 +1,6 @@
-# Finance Seed Fault Catalog (Phase 1)
+# Finance Seed Fault Catalog (Phase 1 + Phase 2)
 
-The Phase 1 seed is deterministic (`scripts/build_finance_seed.py`, seed `20260808`) and intentionally contains one controlled defect per rule family. The table below is the contract used by `tests/test_financial_checks.py`.
+The seed is deterministic (`scripts/build_finance_seed.py`, seed `20260808`) and intentionally contains controlled defects per rule family. The table below is the contract used by `tests/test_financial_checks.py` and `tests/test_consistency_checker.py`.
 
 | Rule | Table | Defect | Expected record key |
 | --- | --- | --- | --- |
@@ -30,8 +30,29 @@ The Phase 1 seed is deterministic (`scripts/build_finance_seed.py`, seed `202608
 | DWD | `dwd_users` | 45 |
 | DWD | `dwd_accounts` | 61 |
 | DWD | `dwd_transactions` | 298 |
+| DWS | `dws_daily_transaction_summary` | 32 |
+| DWS | `dws_user_transaction_stats` | 41 |
+| ADS | `ads_daily_transaction_summary` | 28 |
+| ADS | `ads_user_transaction_stats` | 40 |
 
-`dwd_transactions` deliberately de-duplicates the ODS duplicate row, which gives the Phase 2 ODS/DWD consistency checker a real, explainable count difference (299 vs 298).
+`dwd_transactions` deliberately de-duplicates the ODS duplicate row, which gives the
+ODS/DWD consistency checker a real, explainable count difference (299 vs 298).
+
+## Phase 2 cross-layer defects
+
+DWS is derived cleanly from DWD, so `FIN-XCHK-103` and `FIN-XCHK-104` pass. The
+controlled defects live in the ADS publication step (`004_ads.sql`):
+
+| Check | Defect | Expected failed keys |
+| --- | --- | --- |
+| `FIN-XCHK-101` / `102` | ODS duplicate removed by DWD de-duplication | `2026-07-30\|USD` |
+| `FIN-XCHK-105` / `106` | ADS omits the entire `2026-08-05` partition | `2026-08-05\|CNY`, `2026-08-05\|EUR`, `2026-08-05\|HKD`, `2026-08-05\|USD` |
+| `FIN-XCHK-105` / `106` | `2026-08-06 / CNY` uses the SUCCESS-only filter | `2026-08-06\|CNY` |
+| `FIN-XCHK-107` | ADS omits user `U0002` | `U0002` |
+| `FIN-XCHK-107` | ADS user `U0001` uses the SUCCESS-only filter | `U0001` |
+| `FIN-XCHK-108` | ADS is missing the `2026-08-05` date partition | `2026-08-05` |
+
+Default consistency summary: **8 checks, 2 pass, 6 fail**.
 
 ## Determinism
 
