@@ -54,6 +54,22 @@ controlled defects live in the ADS publication step (`004_ads.sql`):
 
 Default consistency summary: **8 checks, 2 pass, 6 fail**.
 
+## Phase 3 quarantine expectations
+
+The default full run writes **28 quarantine records**:
+
+- 9 ODS transaction rule failures (including the duplicate key, which retains both
+  source rows)
+- 1 ODS account failure
+- 3 DWD SCD2 failures
+- 15 cross-layer failures (ODS/DWD duplicate difference, five ADS daily keys,
+  two ADS user keys, one missing partition)
+
+Table-level freshness and volume failures have no single source row and therefore
+remain in `rule_results` rather than `quarantine_records`. Cross-layer failures are
+stored as synthetic payloads containing the source/target tables, metrics, and
+sample differences.
+
 ## Determinism
 
 - Fixed `as_of = 2026-08-08T12:00:00Z`.

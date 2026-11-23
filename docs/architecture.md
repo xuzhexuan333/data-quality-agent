@@ -164,16 +164,26 @@ data/finance/ods/*.csv
        └─ consistency_checker.py (8 cross-layer rules)
   -> financial_checks.py (scoring and RuleResult)
   -> QualityRunResult
+  -> quality_store.py (quality_rules / quality_runs / rule_results)
+  -> quarantine.py (quarantine_records)
 ```
 
 Cross-layer checks compare daily counts and amounts, user aggregates, and partition
 coverage. `data_lineage.py` provides the warehouse DAG, upstream/downstream walks,
-and impact analysis for each table. The consistency and lineage APIs are:
+and impact analysis for each table. `quality_store.py` persists rule state, run
+summaries, and per-rule evidence; `quarantine.py` materializes failed keys into
+record-level quarantine rows and serves filtered queries, status updates, and CSV
+export.
+
+The persistence and quarantine APIs are:
 
 ```text
-GET /finance/consistency
-GET /finance/lineage
-GET /finance/lineage/impact?table=ods_transactions
+GET   /finance/consistency
+GET   /finance/lineage
+GET   /finance/lineage/impact?table=ods_transactions
+GET   /finance/quarantine
+GET   /finance/quarantine/export.csv
+PATCH /finance/quarantine/{id}
 ```
 
 Key boundaries:
@@ -183,10 +193,11 @@ Key boundaries:
 - `FIN-SCH-001` is a schema check driven by metadata; the other rules use SQL or
   deterministic cross-layer comparisons.
 - Scoring is severity-weighted and reproducible for a fixed `as_of` timestamp.
-- Phase 1 and Phase 2 keep quality runs in memory; Phase 3 adds durable quality
-  metadata and quarantine records.
+- Quality runs and rule results are durable after Phase 3; quarantine rows retain
+  source payloads, while table-level aggregate failures remain in `rule_results`.
 - DWS is clean relative to DWD; the controlled defects live in the ADS publication
   step and are documented in `data/finance/FAULTS.md`.
+- CSV exports neutralize formula-leading cells to reduce spreadsheet injection risk.
 
 The finance API is mounted by `app/financial_api.py`; legacy routes are unchanged.
 

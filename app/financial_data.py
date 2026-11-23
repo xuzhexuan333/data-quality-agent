@@ -11,7 +11,8 @@ from typing import Any
 import pandas as pd
 
 from app.database import ADS_SQL_PATH, DWD_SQL_PATH, DWS_SQL_PATH, ROOT, Database
-from app.models import TableColumn, TableSchema
+from app.models import QualityRule, QualityRunResult, QualityRunSummary, TableColumn, TableSchema
+from app.quality_store import QualityStore
 
 FIN_AS_OF = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
 FINANCE_DATA_DIR = ROOT / "data" / "finance"
@@ -235,10 +236,35 @@ class FinanceRepository:
     ) -> None:
         self.db = Database(db_path)
         self.db.initialize_schema()
+        self.quality_store = QualityStore(self.db)
+        self.quality_store.sync_rules()
         if auto_seed is None:
             auto_seed = os.getenv("FINANCE_AUTO_SEED", "1").lower() not in {"0", "false", "no"}
         if auto_seed:
             self.ensure_seeded()
+
+    # ----- quality metadata ------------------------------------------------
+
+    def persist_quality_run(self, run: QualityRunResult) -> QualityRunResult:
+        from app.quarantine import build_quarantine_records
+
+        records = build_quarantine_records(self, run)
+        return self.quality_store.save_run(run, records)
+
+    def get_quality_run(self, run_id: str) -> QualityRunResult | None:
+        return self.quality_store.get_run(run_id)
+
+    def list_quality_runs(
+        self,
+        *,
+        limit: int = 20,
+        table_name: str | None = None,
+        status: str | None = None,
+    ) -> list[QualityRunSummary]:
+        return self.quality_store.list_runs(limit=limit, table_name=table_name, status=status)
+
+    def set_rule_enabled(self, rule_id: str, enabled: bool) -> QualityRule:
+        return self.quality_store.set_rule_enabled(rule_id, enabled)
 
     # ----- catalog ---------------------------------------------------------
 

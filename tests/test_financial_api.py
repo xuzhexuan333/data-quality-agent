@@ -99,6 +99,7 @@ def test_finance_quality_run_round_trip(finance_db_path):
     assert run["status"] == "FAIL"
     assert run["quality_score"] == 13
     assert run["abnormal_record_count"] == 22
+    assert run["quarantine_record_count"] == 28
     assert run["total_rules"] == 24
     assert len(run["results"]) == 24
     assert {result["rule_id"] for result in run["results"]} >= {
@@ -173,3 +174,68 @@ def test_finance_lineage_endpoints(finance_db_path):
     assert "FIN-XCHK-101" in impact_payload["affected_rules"]
 
     assert client.get("/finance/lineage/impact?table=missing").status_code == 404
+
+
+def test_finance_quarantine_api_and_csv(finance_db_path):
+    run = client.post("/finance/quality-runs", json={"trigger": "manual"}).json()
+    assert run["quarantine_record_count"] == 28
+
+    response = client.get("/finance/quarantine")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 28
+    assert payload["limit"] == 50
+    assert len(payload["items"]) == 28
+    first = payload["items"][0]
+    assert first["run_id"] == run["run_id"]
+    assert first["status"] == "OPEN"
+    assert first["record"]
+
+    filtered = client.get("/finance/quarantine?table=ods_transactions&rule_id=FIN-PK-003")
+    assert filtered.status_code == 200
+    filtered_payload = filtered.json()
+    assert filtered_payload["total"] == 1
+    assert filtered_payload["items"][0]["record_key"] == "TXN000001"
+    assert filtered_payload["items"][0]["layer"] == "ods"
+
+    page = client.get("/finance/quarantine?limit=5&offset=5").json()
+    assert page["total"] == 28
+    assert len(page["items"]) == 5
+    assert page["offset"] == 5
+
+    assert client.get("/finance/quarantine?table=missing").status_code == 404
+    assert client.get("/finance/quarantine?severity=NOPE").status_code == 422
+    assert client.get("/finance/quarantine?status=NOPE").status_code == 422
+    assert client.get("/finance/quarantine/export.csv?severity=NOPE").status_code == 422
+
+    csv_response = client.get("/finance/quarantine/export.csv")
+    assert csv_response.status_code == 200
+    assert csv_response.headers["content-type"].startswith("text/csv")
+    assert "attachment; filename=\"quarantine.csv\"" in csv_response.headers["content-disposition"]
+    lines = csv_response.text.splitlines()
+    assert lines[0].startswith("id,run_id,rule_id")
+    assert any("TXN000001" in line for line in lines[1:])
+
+    record_id = first["id"]
+    updated = client.patch(f"/finance/quarantine/{record_id}", json={"status": "ACKNOWLEDGED"})
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "ACKNOWLEDGED"
+
+    acknowledged = client.get("/finance/quarantine?status=ACKNOWLEDGED").json()
+    assert acknowledged["total"] == 1
+    assert acknowledged["items"][0]["id"] == record_id
+    assert client.patch("/finance/quarantine/999999", json={"status": "IGNORED"}).status_code == 404
+
+
+def test_rule_state_persists_across_api_reset(finance_db_path):
+    from app.financial_api import reset_finance_state
+
+    assert client.patch("/finance/rules/FIN-PK-003", json={"enabled": False}).status_code == 200
+    reset_finance_state()
+
+    rules = client.get("/finance/rules").json()
+    disabled = next(rule for rule in rules if rule["rule_id"] == "FIN-PK-003")
+    assert disabled["enabled"] is False
+
+    run = client.post("/finance/quality-runs", json={"rule_ids": ["FIN-PK-003"]}).json()
+    assert run["results"][0]["status"] == "SKIP"

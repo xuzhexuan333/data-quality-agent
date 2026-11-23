@@ -1,13 +1,12 @@
-"""Additive /finance API router for the Phase 1 financial quality engine."""
+"""Additive /finance API router for the financial quality platform."""
 
 from __future__ import annotations
 
 import threading
-from collections import OrderedDict
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from app.consistency_checker import ConsistencyChecker
@@ -23,15 +22,13 @@ from app.models import (
     QualityRule,
     QualityRunResult,
     QualityRunSummary,
+    QuarantinePage,
+    QuarantineRecord,
     RuleType,
     TableSchema,
 )
-from app.quality_rules import (
-    filter_rules,
-    get_rule,
-    reset_rule_overrides,
-    set_rule_enabled,
-)
+from app.quality_rules import filter_rules, get_rule, reset_rule_overrides
+from app.quarantine import QUARANTINE_STATUSES, QuarantineService
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -50,50 +47,8 @@ class RuleUpdateRequest(BaseModel):
     enabled: bool
 
 
-class _RunStore:
-    def __init__(self, max_runs: int = 50) -> None:
-        self.max_runs = max_runs
-        self._runs: OrderedDict[str, QualityRunResult] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def save(self, run: QualityRunResult) -> QualityRunResult:
-        with self._lock:
-            self._runs[run.run_id] = run
-            self._runs.move_to_end(run.run_id)
-            while len(self._runs) > self.max_runs:
-                self._runs.popitem(last=False)
-        return run
-
-    def get(self, run_id: str) -> QualityRunResult | None:
-        with self._lock:
-            return self._runs.get(run_id)
-
-    def list(
-        self,
-        *,
-        limit: int = 20,
-        table_name: str | None = None,
-        status: str | None = None,
-    ) -> list[QualityRunSummary]:
-        with self._lock:
-            runs = list(reversed(self._runs.values()))
-        summaries = []
-        for run in runs:
-            if status and run.status != status:
-                continue
-            if table_name and not any(result.table_name == table_name for result in run.results):
-                continue
-            summaries.append(_run_summary(run))
-            if len(summaries) >= limit:
-                break
-        return summaries
-
-    def clear(self) -> None:
-        with self._lock:
-            self._runs.clear()
-
-
-_run_store = _RunStore()
+class QuarantineStatusRequest(BaseModel):
+    status: Literal["OPEN", "ACKNOWLEDGED", "IGNORED"]
 
 
 def get_finance_repository() -> FinanceRepository:
@@ -106,35 +61,21 @@ def get_finance_repository() -> FinanceRepository:
 
 
 def reset_finance_state() -> None:
-    """Test helper: drop cached repository, run history, and rule overrides."""
+    """Test helper: drop the cached repository and in-memory rule overrides."""
     global _repository
     with _repository_lock:
         _repository = None
-    _run_store.clear()
     reset_rule_overrides()
 
 
-def get_run_store() -> _RunStore:
-    return _run_store
+def _require_table(repository: FinanceRepository, table_name: str) -> None:
+    if table_name not in repository.table_names():
+        raise HTTPException(status_code=404, detail=f"Unknown finance table: {table_name}")
 
 
-def _run_summary(run: QualityRunResult) -> QualityRunSummary:
-    return QualityRunSummary(
-        run_id=run.run_id,
-        as_of=run.as_of,
-        scope=run.scope,
-        trigger=run.trigger,
-        started_at=run.started_at,
-        finished_at=run.finished_at,
-        total_rules=run.total_rules,
-        passed_rules=run.passed_rules,
-        failed_rules=run.failed_rules,
-        skipped_rules=run.skipped_rules,
-        error_rules=run.error_rules,
-        quality_score=run.quality_score,
-        abnormal_record_count=run.abnormal_record_count,
-        status=run.status,
-    )
+def _require_rule(rule_id: str) -> None:
+    if get_rule(rule_id) is None:
+        raise HTTPException(status_code=404, detail=f"Unknown rule: {rule_id}")
 
 
 @router.get("/catalog", response_model=list[TableSchema])
@@ -172,7 +113,15 @@ def list_rules(
         parsed_type = RuleType(rule_type) if rule_type else None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"Unknown rule_type: {rule_type}") from exc
+    # Ensure persisted enabled/disabled states are loaded before filtering.
+    get_finance_repository()
     return filter_rules(table_name=table_name, rule_type=parsed_type, enabled=enabled)
+
+
+@router.patch("/rules/{rule_id}", response_model=QualityRule)
+def update_rule(rule_id: str, request: RuleUpdateRequest):
+    _require_rule(rule_id)
+    return get_finance_repository().set_rule_enabled(rule_id, request.enabled)
 
 
 @router.get("/consistency", response_model=ConsistencyReport)
@@ -204,13 +153,6 @@ def get_lineage_impact(table: str = Query(min_length=1)):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.patch("/rules/{rule_id}", response_model=QualityRule)
-def update_rule(rule_id: str, request: RuleUpdateRequest):
-    if get_rule(rule_id) is None:
-        raise HTTPException(status_code=404, detail=f"Unknown rule: {rule_id}")
-    return set_rule_enabled(rule_id, request.enabled)
-
-
 @router.post("/quality-runs", response_model=QualityRunResult)
 def create_quality_run(request: QualityRunRequest):
     repository = get_finance_repository()
@@ -222,9 +164,9 @@ def create_quality_run(request: QualityRunRequest):
             as_of=request.as_of,
             trigger=request.trigger,
         )
+        return repository.persist_quality_run(run)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return _run_store.save(run)
 
 
 @router.get("/quality-runs", response_model=list[QualityRunSummary])
@@ -233,16 +175,102 @@ def list_quality_runs(
     table: str | None = Query(default=None),
     status: str | None = Query(default=None),
 ):
-    if table is not None and table not in get_finance_repository().table_names():
-        raise HTTPException(status_code=404, detail=f"Unknown finance table: {table}")
+    repository = get_finance_repository()
+    if table is not None:
+        _require_table(repository, table)
     if status is not None and status not in {"PASS", "WARN", "FAIL", "ERROR"}:
         raise HTTPException(status_code=422, detail=f"Unknown run status: {status}")
-    return _run_store.list(limit=limit, table_name=table, status=status)
+    return repository.list_quality_runs(limit=limit, table_name=table, status=status)
 
 
 @router.get("/quality-runs/{run_id}", response_model=QualityRunResult)
 def get_quality_run(run_id: str):
-    run = _run_store.get(run_id)
+    run = get_finance_repository().get_quality_run(run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="Quality run not found")
     return run
+
+
+@router.get("/quarantine", response_model=QuarantinePage)
+def list_quarantine(
+    table: str | None = Query(default=None),
+    rule_id: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+    run_id: str | None = Query(default=None),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    repository = get_finance_repository()
+    if table is not None:
+        _require_table(repository, table)
+    if rule_id is not None:
+        _require_rule(rule_id)
+    normalized_severity = severity.upper() if severity else None
+    if normalized_severity and normalized_severity not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+        raise HTTPException(status_code=422, detail=f"Unknown severity: {severity}")
+    normalized_status = status.upper() if status else None
+    if normalized_status and normalized_status not in QUARANTINE_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Unknown quarantine status: {status}")
+    total, items = QuarantineService(repository).list_records(
+        table_name=table,
+        rule_id=rule_id,
+        severity=normalized_severity,
+        status=normalized_status,
+        run_id=run_id,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+        offset=offset,
+    )
+    return QuarantinePage(total=total, limit=limit, offset=offset, items=items)
+
+
+@router.get("/quarantine/export.csv")
+def export_quarantine(
+    table: str | None = Query(default=None),
+    rule_id: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+    run_id: str | None = Query(default=None),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+):
+    repository = get_finance_repository()
+    if table is not None:
+        _require_table(repository, table)
+    if rule_id is not None:
+        _require_rule(rule_id)
+    normalized_severity = severity.upper() if severity else None
+    if normalized_severity and normalized_severity not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+        raise HTTPException(status_code=422, detail=f"Unknown severity: {severity}")
+    normalized_status = status.upper() if status else None
+    if normalized_status and normalized_status not in QUARANTINE_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Unknown quarantine status: {status}")
+    csv_text = QuarantineService(repository).export_csv(
+        table_name=table,
+        rule_id=rule_id,
+        severity=normalized_severity,
+        status=normalized_status,
+        run_id=run_id,
+        date_from=date_from,
+        date_to=date_to,
+    )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="quarantine.csv"'},
+    )
+
+
+@router.patch("/quarantine/{record_id}", response_model=QuarantineRecord)
+def update_quarantine_status(record_id: int, request: QuarantineStatusRequest):
+    try:
+        record = QuarantineService(get_finance_repository()).update_status(record_id, request.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Quarantine record not found")
+    return record

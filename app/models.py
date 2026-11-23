@@ -237,6 +237,7 @@ class QualityRunResult(BaseModel):
     error_rules: int = 0
     quality_score: int = Field(ge=0, le=100)
     abnormal_record_count: int
+    quarantine_record_count: int = 0
     status: Literal["PASS", "WARN", "FAIL", "ERROR"]
     results: list[RuleResult] = Field(default_factory=list)
     layer_scores: dict[str, int] = Field(default_factory=dict)
@@ -256,6 +257,7 @@ class QualityRunSummary(BaseModel):
     error_rules: int = 0
     quality_score: int
     abnormal_record_count: int
+    quarantine_record_count: int = 0
     status: Literal["PASS", "WARN", "FAIL", "ERROR"]
 
 
@@ -383,3 +385,25 @@ class LineageImpact(BaseModel):
     affected_rules: list[str] = Field(default_factory=list)
     lineage_paths: list[list[str]] = Field(default_factory=list)
     summary: str
+
+
+class QuarantineRecord(BaseModel):
+    id: int | None = None
+    run_id: str
+    rule_id: str
+    rule_name: str
+    table_name: str
+    layer: str
+    record_key: str
+    record: dict[str, Any] = Field(default_factory=dict)
+    reason: str
+    severity: Severity
+    discovered_at: datetime
+    status: Literal["OPEN", "ACKNOWLEDGED", "IGNORED"] = "OPEN"
+
+
+class QuarantinePage(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[QuarantineRecord] = Field(default_factory=list)

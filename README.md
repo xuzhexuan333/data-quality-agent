@@ -18,6 +18,10 @@ and `/business-data`. The finance warehouse is exposed under `/finance`.
 - **Cross-layer reconciliation**: ODS ↔ DWD ↔ DWS ↔ ADS counts, amounts, user
   aggregates, and date partitions
 - **Data lineage**: table-level graph with upstream/downstream impact analysis
+- **Durable quality metadata**: SQLite persistence for rules, runs, rule results,
+  and quarantine records
+- **Quarantine workflow**: failed records retained with rule evidence, filterable
+  queries, status updates, and CSV export
 - **Pandas profiling**: missingness, unique counts, value distributions, numeric
   statistics, and invalid-value counts
 - **Financial warehouse**: ODS/DWD/DWS/ADS tables in SQLite, built from deterministic
@@ -49,12 +53,12 @@ Quality layer
 Contracts and persistence
   ├─ QualityReport / AgentRunReport
   ├─ RunTraceStore (memory + optional SQLite)
-  └─ Finance QualityRunResult (Phase 2 consistency included)
+  └─ Finance QualityRunResult + SQLite quality metadata/quarantine
           │
           ▼
 Outputs
   ├─ FastAPI: /datasets, /business-data, /postgres, /finance
-  ├─ Finance consistency and lineage endpoints
+  ├─ Finance consistency, lineage, and quarantine endpoints
   ├─ Markdown incident export
   └─ Browser dashboard at /dashboard
 ```
@@ -139,6 +143,9 @@ findings instead of a clean demo.
 | GET | `/finance/consistency` | Cross-layer consistency report |
 | GET | `/finance/lineage` | Table-level lineage graph |
 | GET | `/finance/lineage/impact` | Downstream impact for a table |
+| GET | `/finance/quarantine` | Query quarantined records |
+| GET | `/finance/quarantine/export.csv` | Export filtered quarantine rows |
+| PATCH | `/finance/quarantine/{id}` | Mark record acknowledged/ignored |
 
 ## Quality Rules
 
@@ -203,6 +210,35 @@ curl http://127.0.0.1:8000/finance/lineage
 curl "http://127.0.0.1:8000/finance/lineage/impact?table=ods_transactions"
 ```
 
+## Persistence and Quarantine
+
+Quality metadata is stored in the same SQLite database as the warehouse:
+
+| Table | Purpose |
+| --- | --- |
+| `quality_rules` | Rule catalog and persisted enabled/disabled state |
+| `quality_runs` | One row per detection run with scores and counts |
+| `rule_results` | Per-rule result, evidence, and failed keys |
+| `quarantine_records` | Failed records retained with raw payload and reason |
+
+The seeded run creates 28 quarantine records, including duplicate source rows,
+foreign-key failures, cross-layer date/user differences, and the missing ADS
+partition. Table-level checks such as freshness and volume remain in
+`rule_results` because they do not map to a single source row.
+
+```bash
+curl http://127.0.0.1:8000/finance/quarantine
+curl "http://127.0.0.1:8000/finance/quarantine?table=ods_transactions&rule_id=FIN-PK-003"
+curl "http://127.0.0.1:8000/finance/quarantine?severity=HIGH&status=OPEN"
+curl -OJ http://127.0.0.1:8000/finance/quarantine/export.csv
+curl -X PATCH http://127.0.0.1:8000/finance/quarantine/1 \
+  -H "Content-Type: application/json" \
+  -d '{"status":"ACKNOWLEDGED"}'
+```
+
+CSV export neutralizes spreadsheet formulas by prefixing cells that begin with
+`=`, `+`, `-`, or `@`.
+
 ## Optional LLM Agent
 
 The legacy tool-calling agent is enabled only when `OPENAI_API_KEY` is configured:
@@ -239,6 +275,8 @@ app/
   postgres_adapter.py       Optional read-only PostgreSQL adapter
   profiler.py               Legacy column profiling
   quality_rules.py          Finance rule catalog
+  quality_store.py          Durable quality metadata persistence
+  quarantine.py             Quarantine construction/query/CSV export
   sql_checks.py             SQL rule implementations
   tool_agent.py             LLM tool-calling loop
   traces.py                 Run trace store
@@ -259,7 +297,7 @@ python -m pytest
 
 The core suite covers the legacy report pipeline, API contracts, traces, verifier,
 PostgreSQL adapter, finance rule engine, Pandas profiling, cross-layer consistency,
-data lineage, and finance API.
+data lineage, durable quality metadata, quarantine queries/exports, and finance API.
 
 Generated verification artifacts:
 
@@ -285,7 +323,8 @@ demo.
 - **Phase 1 (done)**: finance ODS/DWD warehouse, SQL rule engine, Pandas profiling,
   `/finance` API
 - **Phase 2 (done)**: DWS/ADS layers, cross-layer consistency, data lineage
-- **Phase 3**: SQLite persistence for rules, runs, rule results, and quarantine records
+- **Phase 3 (done)**: SQLite persistence for rules, runs, rule results, and
+  quarantine records; quarantine query/status/CSV APIs
 - **Phase 4**: finance tool-calling agent with read-only fix suggestions
 - **Phase 5**: finance dashboard pages for quality, quarantine, consistency, and agent
 - **Phase 6**: documentation, deployment, and full regression

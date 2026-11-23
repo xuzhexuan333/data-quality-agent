@@ -342,6 +342,14 @@ def set_rule_enabled(rule_id: str, enabled: bool) -> QualityRule:
         return _with_override(_RULE_INDEX[rule_id])
 
 
+def load_rule_overrides(states: dict[str, bool]) -> None:
+    with _LOCK:
+        _OVERRIDES.clear()
+        for rule_id, enabled in states.items():
+            if rule_id in _RULE_INDEX:
+                _OVERRIDES[rule_id] = bool(enabled)
+
+
 def reset_rule_overrides() -> None:
     with _LOCK:
         _OVERRIDES.clear()

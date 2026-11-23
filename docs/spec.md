@@ -128,8 +128,14 @@ SQL rules run through `app/sql_checks.py`. Eight cross-layer rules run through
 DWD/ADS daily metrics, user aggregates, and partition coverage.
 
 `app/data_lineage.py` exposes the warehouse DAG and downstream impact analysis.
-Phase 1 and Phase 2 keep quality runs in memory; durable persistence and quarantine
-are Phase 3 work.
+`app/quality_store.py` persists rule state, quality runs, and per-rule results;
+`app/quarantine.py` retains failed record payloads, supports filtered queries and
+status updates, and exports CSV. Table-level aggregate failures remain in
+`rule_results` because they do not map to a single source record.
+
+Run history and quarantine records survive process restarts in SQLite. The default
+database is `.data/financial_quality.sqlite`, configurable through
+`FINANCE_DB_PATH`.
 
 ## Quality Bar
 
