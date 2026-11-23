@@ -8,6 +8,7 @@ from app.agent import DataQualityAgent
 from app.business_data import BusinessDataRequest, load_business_csv
 from app.dashboard import render_dashboard
 from app.data import DATASETS, load_dataset
+from app.financial_api import router as finance_router
 from app.incident_export import render_incident_markdown
 from app.models import AgentRunReport, DatasetMemorySummary, DatasetProfile, DatasetSummary, QualityReport
 from app.postgres_adapter import PostgresAdapterError, PostgresDatasetAdapter
@@ -16,6 +17,7 @@ from app.tool_agent import LLMDataQualityAgent
 from app.traces import RunTraceStore
 
 app = FastAPI(title="Data Quality Agent", version="1.0.0")
+app.include_router(finance_router)
 agent = DataQualityAgent()
 llm_agent = LLMDataQualityAgent()
 profiler = DatasetProfiler()

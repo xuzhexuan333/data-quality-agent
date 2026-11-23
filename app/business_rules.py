@@ -72,9 +72,10 @@ class BusinessRuleRetriever:
 
     def _parse_rule(self, payload: dict[str, str], path: Path) -> BusinessRule:
         rule_id = payload.get("id", payload["title"].lower().replace(" ", "_"))
+        relative_source = path.relative_to(path.parents[1]).as_posix()
         return BusinessRule(
             rule_id=rule_id,
-            source=f"{path.relative_to(path.parents[1])}#{rule_id}",
+            source=f"{relative_source}#{rule_id}",
             title=payload["title"],
             text=payload.get("text", ""),
             keywords=tuple(_split_csv(payload.get("keywords", ""))),

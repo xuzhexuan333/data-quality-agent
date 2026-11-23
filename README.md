@@ -535,6 +535,51 @@ tests/
   test_api.py
 ```
 
+## Financial Data Quality Agent (Phase 1)
+
+The finance track is additive: the legacy `/datasets` API and checks remain unchanged, while a finance warehouse and rule engine are exposed under `/finance`.
+
+Phase 1 includes:
+
+- SQLite warehouse schema in `data/finance/sql/001_schema.sql`
+- deterministic ODS seed data plus SQL-derived DWD accounts/transactions
+- 16 typed quality rules across schema, null, unique, range, enum, foreign-key, freshness, volume, and SCD2 checks
+- a SQL rule engine (`app/sql_checks.py` + `app/financial_checks.py`)
+- Pandas-based table profiling (`app/financial_profiler.py`)
+- Phase 1 API endpoints for catalog, schema, profile, rules, and quality runs
+
+SQLite database (default `.data/financial_quality.sqlite`, override with `FINANCE_DB_PATH`):
+
+```bash
+python scripts/build_finance_seed.py          # regenerate deterministic seed CSVs
+python scripts/build_finance_warehouse.py     # rebuild ODS/DWD tables
+python -m pytest tests/test_financial_checks.py tests/test_financial_profiler.py tests/test_financial_api.py
+uvicorn app.main:app --reload
+```
+
+Phase 1 endpoints:
+
+```text
+GET   /finance/catalog
+GET   /finance/tables/{table_name}/schema
+GET   /finance/tables/{table_name}/profile
+GET   /finance/rules
+PATCH /finance/rules/{rule_id}
+POST  /finance/quality-runs
+GET   /finance/quality-runs
+GET   /finance/quality-runs/{run_id}
+```
+
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/finance/quality-runs \
+  -H "Content-Type: application/json" \
+  -d '{"trigger":"manual"}'
+```
+
+The seed contains controlled defects documented in [`data/finance/FAULTS.md`](data/finance/FAULTS.md). DWS/ADS tables, cross-layer consistency, quarantine persistence, the LLM agent, and the finance dashboard are intentionally deferred to later phases.
+
 ## Safety and Scope
 
 Data Quality Agent runs on local deterministic datasets by default and accepts bounded CSV uploads for real business data analysis. It does not connect to a warehouse, persist uploaded files, or call external model providers unless an optional model key is explicitly configured. Future warehouse integrations should be explicit adapters with read-only defaults and tests.

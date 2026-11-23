@@ -175,3 +175,127 @@ class DatasetMemorySummary(BaseModel):
     recurring_root_causes: list[str] = Field(default_factory=list)
     incident_patterns: list[IncidentPatternMemory] = Field(default_factory=list)
     recent_traces: list[StoredRunTrace] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Financial Data Quality Agent contracts (Phase 1)
+# ---------------------------------------------------------------------------
+
+
+class RuleType(str, Enum):
+    schema = "schema"
+    not_null = "not_null"
+    unique = "unique"
+    range = "range"
+    enum = "enum"
+    foreign_key = "foreign_key"
+    freshness = "freshness"
+    volume = "volume"
+    cross_table = "cross_table"
+    scd2 = "scd2"
+
+
+class QualityRule(BaseModel):
+    rule_id: str
+    rule_name: str
+    table_name: str
+    column_name: str | None = None
+    rule_type: RuleType
+    severity: Severity
+    threshold: dict[str, Any] = Field(default_factory=dict)
+    description: str
+    enabled: bool = True
+
+
+class RuleResult(BaseModel):
+    rule_id: str
+    rule_name: str
+    table_name: str
+    column_name: str | None = None
+    rule_type: RuleType
+    severity: Severity
+    status: Literal["PASS", "FAIL", "SKIP", "ERROR"]
+    checked_count: int = 0
+    failed_count: int = 0
+    failed_record_keys: list[str] = Field(default_factory=list)
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    duration_ms: int = 0
+    error: str | None = None
+
+
+class QualityRunResult(BaseModel):
+    run_id: str
+    as_of: datetime
+    scope: list[str]
+    trigger: Literal["manual", "api", "scheduled"]
+    started_at: datetime
+    finished_at: datetime
+    total_rules: int
+    passed_rules: int
+    failed_rules: int
+    skipped_rules: int
+    error_rules: int = 0
+    quality_score: int = Field(ge=0, le=100)
+    abnormal_record_count: int
+    status: Literal["PASS", "WARN", "FAIL", "ERROR"]
+    results: list[RuleResult] = Field(default_factory=list)
+    layer_scores: dict[str, int] = Field(default_factory=dict)
+
+
+class QualityRunSummary(BaseModel):
+    run_id: str
+    as_of: datetime
+    scope: list[str]
+    trigger: Literal["manual", "api", "scheduled"]
+    started_at: datetime
+    finished_at: datetime
+    total_rules: int
+    passed_rules: int
+    failed_rules: int
+    skipped_rules: int
+    error_rules: int = 0
+    quality_score: int
+    abnormal_record_count: int
+    status: Literal["PASS", "WARN", "FAIL", "ERROR"]
+
+
+class TableColumn(BaseModel):
+    name: str
+    data_type: str
+    nullable: bool
+    primary_key: bool = False
+    description: str | None = None
+
+
+class TableSchema(BaseModel):
+    table_name: str
+    layer: str
+    description: str
+    primary_key: str
+    row_count: int
+    columns: list[TableColumn] = Field(default_factory=list)
+
+
+class FinancialColumnProfile(BaseModel):
+    column: str
+    dtype: str
+    missing_count: int
+    missing_rate: float
+    unique_count: int
+    sample_values: list[str] = Field(default_factory=list)
+    top_values: list[dict[str, Any]] = Field(default_factory=list)
+    numeric_count: int | None = None
+    numeric_invalid_count: int | None = None
+    min_value: float | None = None
+    max_value: float | None = None
+    mean_value: float | None = None
+    median_value: float | None = None
+
+
+class FinancialTableProfile(BaseModel):
+    table_name: str
+    layer: str
+    row_count: int
+    column_count: int
+    generated_at: datetime
+    columns: list[FinancialColumnProfile] = Field(default_factory=list)

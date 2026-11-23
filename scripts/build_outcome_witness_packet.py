@@ -150,6 +150,7 @@ Required evidence:
 """
         )
     not_claimed = "\n".join(f"- {item}" for item in payload["not_claimed"])
+    card_block = "\n".join(card_sections)
     return f"""# Outcome Witness Packet
 
 This generated packet turns outreach into short, public reviewer tasks with explicit evidence gates.
@@ -166,7 +167,7 @@ This generated packet turns outreach into short, public reviewer tasks with expl
 
 ## Witness Cards
 
-{"\n".join(card_sections)}
+{card_block}
 
 ## Not Claimed
 
