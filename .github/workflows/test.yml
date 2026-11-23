@@ -39,3 +39,36 @@ jobs:
 
       - name: Verify business impact artifact
         run: python scripts/verify_business_impact.py
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build container image
+        run: docker build -t financial-data-quality-agent:ci .
+
+      - name: Run container and verify health
+        run: |
+          set -e
+          docker rm -f financial-dq-ci 2>/dev/null || true
+          docker run -d --name financial-dq-ci \
+            -p 8000:8000 \
+            -e FINANCE_DB_PATH=/app/.data/ci.sqlite \
+            financial-data-quality-agent:ci
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "1" ]; then
+            docker logs financial-dq-ci
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:8000/finance/catalog >/dev/null
+          curl -fsS http://127.0.0.1:8000/finance/dashboard/summary >/dev/null
+          docker stop financial-dq-ci

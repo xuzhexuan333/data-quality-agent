@@ -68,6 +68,8 @@ Outputs
 ```
 
 See [architecture.md](docs/architecture.md) and [spec.md](docs/spec.md) for details.
+Deployment instructions are in [deployment.md](docs/deployment.md); concrete curl
+examples are in [api-examples.md](docs/api-examples.md).
 
 ## Quick Start
 
@@ -371,18 +373,41 @@ Generated verification artifacts:
 - [Performance baseline](docs/performance-baseline.md)
 - [Business impact](docs/business-impact.json)
 
+## Configuration
+
+Copy `.env.example` and set only the values you need. The app reads environment
+variables from the process (it does not auto-load `.env`).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FINANCE_DB_PATH` | `.data/financial_quality.sqlite` | Warehouse, quality metadata, quarantine, agent logs |
+| `FINANCE_AUTO_SEED` | `1` | Build the demo warehouse on first use |
+| `TRACE_DB_PATH` | unset | Optional legacy trace SQLite |
+| `OPENAI_API_KEY` | unset | Enables the optional LLM agent |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible endpoint |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Model name |
+| `ENABLE_POSTGRES_ADAPTER` | `false` | Optional legacy PostgreSQL demo |
+| `POSTGRES_DSN` | unset | Read-only PostgreSQL DSN |
+
 ## Docker
 
 ```bash
 docker build -t financial-data-quality-agent .
-docker run --rm -p 8000:8000 financial-data-quality-agent
+docker run --rm \
+  -p 8000:8000 \
+  -v financial-dq-data:/app/.data \
+  financial-data-quality-agent
 ```
 
-The image includes the finance seed data and SQL files. The SQLite database is
-created lazily at `/app/.data/financial_quality.sqlite`.
+The image runs as a non-root user, includes the finance seed data and SQL files,
+persists SQLite data under `/app/.data`, and exposes a container health check on
+`/health`.
 
 `docker compose up --build` additionally starts the optional read-only PostgreSQL
-demo.
+demo and mounts a named volume for `/app/.data`.
+
+See [deployment.md](docs/deployment.md) for environment variables, persistence,
+smoke checks, and troubleshooting.
 
 ## Roadmap
 
@@ -395,7 +420,8 @@ demo.
   deterministic fallback, report verification, and durable execution logs
 - **Phase 5 (done)**: finance dashboard overview, quality, quarantine, consistency,
   and agent pages
-- **Phase 6**: documentation, deployment, and full regression
+- **Phase 6 (done)**: documentation, deployment files, Docker/Compose, CI, and final
+  regression
 
 ## Safety and Scope
 

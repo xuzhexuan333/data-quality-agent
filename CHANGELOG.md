@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## v1.0.0 - 2026-11-24
+
+Financial Data Quality Agent release.
+
+### Added
+
+- Finance warehouse across ODS, DWD, DWS, and ADS layers with deterministic seed data.
+- 24 typed quality rules covering schema, nulls, uniqueness, ranges, enums, foreign keys, freshness, volume, SCD2, and cross-layer reconciliation.
+- SQL rule engine, Pandas profiling, severity-weighted scoring, and per-record evidence.
+- ODS/DWD/DWS/ADS consistency checks with difference keys, reason candidates, and lineage paths.
+- Data lineage graph, upstream/downstream traversal, and table impact analysis.
+- SQLite persistence for rules, quality runs, rule results, quarantine records, and agent execution logs.
+- Quarantine workflow with filtering, status updates, raw payload retention, and formula-safe CSV export.
+- Finance agent with 8 read-only tools, deterministic fallback when no API key is configured, citation verification, and read-only remediation suggestions.
+- Finance dashboard for overview, quality runs, quarantine, consistency, and agent workflows using plain HTML/CSS/JS and inline SVG.
+- Deployment documentation, `.env.example`, `.dockerignore`, non-root Docker image, health check, and Compose volume.
+- CI Docker build/health-check job.
+
+### Verified
+
+- `119` tests passing locally.
+- OpenAPI surface: `36` paths.
+- Default seed: score `13`, 21/24 failing rules, 28 quarantine records, consistency 2 pass / 6 fail.
+- No real paid-model run is claimed; LLM tool-loop behavior is verified with mocked transports.
+
 ## v0.2.0 - 2026-08-13
 
 - Added machine-readable feedback metrics for public feedback issues, reproducible reports, confirmed external users, bug feedback, and feature feedback.

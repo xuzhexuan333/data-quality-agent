@@ -18,10 +18,30 @@ services:
   api:
     build: .
     environment:
+      FINANCE_DB_PATH: /app/.data/financial_quality.sqlite
+      FINANCE_AUTO_SEED: "1"
       ENABLE_POSTGRES_ADAPTER: "true"
       POSTGRES_DSN: postgresql://readonly_agent:readonly_agent@postgres:5432/quality_demo
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     ports:
       - "8000:8000"
+    volumes:
+      - finance-data:/app/.data
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+
+volumes:
+  finance-data:
