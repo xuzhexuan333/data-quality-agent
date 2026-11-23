@@ -14,6 +14,7 @@ DWD_SQL_PATH = ROOT / "data" / "finance" / "sql" / "002_dwd.sql"
 DWS_SQL_PATH = ROOT / "data" / "finance" / "sql" / "003_dws.sql"
 ADS_SQL_PATH = ROOT / "data" / "finance" / "sql" / "004_ads.sql"
 QUALITY_SCHEMA_PATH = ROOT / "data" / "finance" / "sql" / "005_quality_metadata.sql"
+AGENT_SCHEMA_PATH = ROOT / "data" / "finance" / "sql" / "006_agent_logs.sql"
 DEFAULT_DB_PATH = ROOT / ".data" / "financial_quality.sqlite"
 
 
@@ -54,9 +55,11 @@ class Database:
     def initialize_schema(self) -> None:
         schema = SCHEMA_PATH.read_text(encoding="utf-8")
         quality_schema = QUALITY_SCHEMA_PATH.read_text(encoding="utf-8")
+        agent_schema = AGENT_SCHEMA_PATH.read_text(encoding="utf-8")
         with self.connection() as connection:
             connection.executescript(schema)
             connection.executescript(quality_schema)
+            connection.executescript(agent_schema)
 
     def execute_script(self, sql_path: str | Path) -> None:
         script = Path(sql_path).read_text(encoding="utf-8")

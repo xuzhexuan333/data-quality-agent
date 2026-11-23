@@ -70,6 +70,19 @@ remain in `rule_results` rather than `quarantine_records`. Cross-layer failures 
 stored as synthetic payloads containing the source/target tables, metrics, and
 sample differences.
 
+## Phase 4 agent expectations
+
+Without an LLM key, the finance agent runs a deterministic tool sequence and returns:
+
+- `status = DEGRADED`
+- `fallback_status = llm_disabled`
+- a complete quality report with 13/100 score and 28 quarantine records
+- cross-layer consistency status `FAIL`
+- citations for the real run and failed rule ids
+- read-only remediation suggestions
+
+Agent execution logs are stored in `agent_execution_logs` and survive restarts.
+
 ## Determinism
 
 - Fixed `as_of = 2026-08-08T12:00:00Z`.

@@ -186,6 +186,24 @@ GET   /finance/quarantine/export.csv
 PATCH /finance/quarantine/{id}
 ```
 
+The finance agent (`financial_agent.py` + `financial_toolbox.py`) exposes exactly
+eight read-only tools and supports two modes:
+
+```text
+User question
+  -> no API key: deterministic tool sequence
+       run_quality_checks -> analyze_failed_records -> compare counts
+       -> detect drift -> generate report -> suggest fixes
+  -> API key: LLM selects tools (max 8 rounds / 12 calls)
+       -> tool results feed the next round
+       -> required report tools enforced
+  -> FinancialReportVerifier checks citations and read-only suggestions
+  -> FinancialAgentReport + agent_execution_logs
+```
+
+The agent never computes metrics itself. Tool evidence is the only source for
+scores, counts, differences, and failed record keys.
+
 Key boundaries:
 
 - CSV seed files are read only during bootstrap; runtime requests read SQLite.
@@ -195,6 +213,8 @@ Key boundaries:
 - Scoring is severity-weighted and reproducible for a fixed `as_of` timestamp.
 - Quality runs and rule results are durable after Phase 3; quarantine rows retain
   source payloads, while table-level aggregate failures remain in `rule_results`.
+- Agent execution reports are durable in `agent_execution_logs`; without an LLM key
+  the deterministic fallback still produces a cited report.
 - DWS is clean relative to DWD; the controlled defects live in the ADS publication
   step and are documented in `data/finance/FAULTS.md`.
 - CSV exports neutralize formula-leading cells to reduce spreadsheet injection risk.

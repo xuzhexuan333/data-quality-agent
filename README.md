@@ -22,6 +22,8 @@ and `/business-data`. The finance warehouse is exposed under `/finance`.
   and quarantine records
 - **Quarantine workflow**: failed records retained with rule evidence, filterable
   queries, status updates, and CSV export
+- **Finance tool-calling agent**: 8 read-only tools, deterministic fallback when no
+  LLM key is configured, cited rule/run evidence, and durable execution logs
 - **Pandas profiling**: missingness, unique counts, value distributions, numeric
   statistics, and invalid-value counts
 - **Financial warehouse**: ODS/DWD/DWS/ADS tables in SQLite, built from deterministic
@@ -146,6 +148,9 @@ findings instead of a clean demo.
 | GET | `/finance/quarantine` | Query quarantined records |
 | GET | `/finance/quarantine/export.csv` | Export filtered quarantine rows |
 | PATCH | `/finance/quarantine/{id}` | Mark record acknowledged/ignored |
+| POST | `/finance/agent/query` | Run the finance quality agent |
+| GET | `/finance/agent/runs` | List persisted agent executions |
+| GET | `/finance/agent/runs/{agent_run_id}` | Agent report detail |
 
 ## Quality Rules
 
@@ -239,6 +244,38 @@ curl -X PATCH http://127.0.0.1:8000/finance/quarantine/1 \
 CSV export neutralizes spreadsheet formulas by prefixing cells that begin with
 `=`, `+`, `-`, or `@`.
 
+## Financial Agent
+
+The finance agent exposes exactly eight tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `get_table_schema` | Table, layer, primary key, and row count |
+| `profile_dataset` | Pandas profile for one table |
+| `run_quality_checks` | Deterministic rules, persisted run |
+| `compare_table_counts` | Same-grain row-count comparison |
+| `detect_data_drift` | Numeric or categorical window drift |
+| `analyze_failed_records` | Grouped quarantine evidence |
+| `generate_quality_report` | Quality + consistency + failed-rule summary |
+| `suggest_data_fix` | Read-only remediation options |
+
+`POST /finance/agent/query`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/finance/agent/query \
+  -H "Content-Type: application/json" \
+  -d '{"question":"分析金融交易数据质量并给出修复建议"}'
+```
+
+Without `OPENAI_API_KEY`, the agent still runs the deterministic analysis and
+returns `status=DEGRADED` with `fallback_status=llm_disabled`. It never returns an
+empty report and never performs calculations through the model. The model may only
+select tools and explain evidence; every citation must resolve to a real `rule_id`
+or `run_id`, and every suggestion is marked `read_only`.
+
+Agent execution logs are stored in `agent_execution_logs` and can be queried through
+`/finance/agent/runs`.
+
 ## Optional LLM Agent
 
 The legacy tool-calling agent is enabled only when `OPENAI_API_KEY` is configured:
@@ -266,10 +303,13 @@ app/
   data_lineage.py           Lineage graph and impact analysis
   database.py               SQLite plumbing and read-only connections
   dashboard.py              Browser dashboard
+  financial_agent.py        Finance agent loop, fallback, and verifier
   financial_api.py          /finance router
   financial_checks.py       Finance rule engine and scoring
   financial_data.py         Finance warehouse catalog and bootstrap
   financial_profiler.py     Pandas profiling
+  financial_toolbox.py      8 read-only finance agent tools
+  agent_store.py            Durable agent execution logs
   main.py                   FastAPI application
   models.py                 Pydantic contracts
   postgres_adapter.py       Optional read-only PostgreSQL adapter
@@ -297,7 +337,8 @@ python -m pytest
 
 The core suite covers the legacy report pipeline, API contracts, traces, verifier,
 PostgreSQL adapter, finance rule engine, Pandas profiling, cross-layer consistency,
-data lineage, durable quality metadata, quarantine queries/exports, and finance API.
+data lineage, durable quality metadata, quarantine queries/exports, and the finance
+agent’s tools, fallback, citations, and log persistence.
 
 Generated verification artifacts:
 
@@ -325,7 +366,8 @@ demo.
 - **Phase 2 (done)**: DWS/ADS layers, cross-layer consistency, data lineage
 - **Phase 3 (done)**: SQLite persistence for rules, runs, rule results, and
   quarantine records; quarantine query/status/CSV APIs
-- **Phase 4**: finance tool-calling agent with read-only fix suggestions
+- **Phase 4 (done)**: finance tool-calling agent with 8 read-only tools,
+  deterministic fallback, report verification, and durable execution logs
 - **Phase 5**: finance dashboard pages for quality, quarantine, consistency, and agent
 - **Phase 6**: documentation, deployment, and full regression
 

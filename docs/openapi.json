@@ -62,6 +62,52 @@
         "title": "AgentPlanStep",
         "type": "object"
       },
+      "AgentQueryRequest": {
+        "properties": {
+          "as_of": {
+            "default": "2026-08-08T12:00:00Z",
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "tables": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tables"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AgentQueryRequest",
+        "type": "object"
+      },
       "AgentRunReport": {
         "properties": {
           "dataset": {
@@ -148,6 +194,129 @@
         "title": "AgentRunReport",
         "type": "object"
       },
+      "AgentRunSummary": {
+        "properties": {
+          "agent_run_id": {
+            "title": "Agent Run Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "fallback_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Status"
+          },
+          "latency_ms": {
+            "default": 0,
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "llm_enabled": {
+            "title": "Llm Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "quality_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Run Id"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent_run_id",
+          "question",
+          "status",
+          "llm_enabled",
+          "created_at"
+        ],
+        "title": "AgentRunSummary",
+        "type": "object"
+      },
+      "AgentSuggestion": {
+        "properties": {
+          "evidence_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Keys",
+            "type": "array"
+          },
+          "read_only": {
+            "default": true,
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "root_cause_candidates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Root Cause Candidates",
+            "type": "array"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "suggested_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Actions",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verification_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verification Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_id",
+          "title"
+        ],
+        "title": "AgentSuggestion",
+        "type": "object"
+      },
       "AgentToolCall": {
         "properties": {
           "arguments": {
@@ -167,6 +336,38 @@
           "tool_name"
         ],
         "title": "AgentToolCall",
+        "type": "object"
+      },
+      "AgentVerification": {
+        "properties": {
+          "checked_rules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Checked Rules",
+            "type": "array"
+          },
+          "issue_count": {
+            "title": "Issue Count",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed",
+          "issue_count"
+        ],
+        "title": "AgentVerification",
         "type": "object"
       },
       "Body_create_business_agent_report_business_data_agent_report_post": {
@@ -713,6 +914,139 @@
           "last_loaded_at"
         ],
         "title": "DatasetSummary",
+        "type": "object"
+      },
+      "FinancialAgentReport": {
+        "properties": {
+          "agent_run_id": {
+            "title": "Agent Run Id",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsistencyReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "fallback_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Status"
+          },
+          "final_answer": {
+            "title": "Final Answer",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "latency_ms": {
+            "default": 0,
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "llm_enabled": {
+            "title": "Llm Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "quality_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityRunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "WARN",
+              "FAIL",
+              "DEGRADED",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/AgentSuggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "object"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/AgentToolCall"
+            },
+            "title": "Tool Calls",
+            "type": "array"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/AgentVerification"
+          }
+        },
+        "required": [
+          "agent_run_id",
+          "question",
+          "generated_at",
+          "status",
+          "llm_enabled",
+          "final_answer",
+          "verification"
+        ],
+        "title": "FinancialAgentReport",
         "type": "object"
       },
       "FinancialColumnProfile": {
@@ -2613,6 +2947,154 @@
           }
         },
         "summary": "Create Quality Report"
+      }
+    },
+    "/finance/agent/query": {
+      "post": {
+        "operationId": "query_financial_agent_finance_agent_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialAgentReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Financial Agent",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/agent/runs": {
+      "get": {
+        "operationId": "list_agent_runs_finance_agent_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentRunSummary"
+                  },
+                  "title": "Response List Agent Runs Finance Agent Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Agent Runs",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/agent/runs/{agent_run_id}": {
+      "get": {
+        "operationId": "get_agent_run_finance_agent_runs__agent_run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_run_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialAgentReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Agent Run",
+        "tags": [
+          "finance"
+        ]
       }
     },
     "/finance/catalog": {

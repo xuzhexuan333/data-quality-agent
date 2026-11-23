@@ -11,11 +11,14 @@ from pydantic import BaseModel, Field
 
 from app.consistency_checker import ConsistencyChecker
 from app.data_lineage import build_lineage_graph, impact_for_table
+from app.financial_agent import FinancialAgent
 from app.financial_checks import FinancialQualityEngine
 from app.financial_data import FIN_AS_OF, FinanceRepository, list_layers
 from app.financial_profiler import FinancialProfiler
 from app.models import (
+    AgentRunSummary,
     ConsistencyReport,
+    FinancialAgentReport,
     FinancialTableProfile,
     LineageGraph,
     LineageImpact,
@@ -49,6 +52,13 @@ class RuleUpdateRequest(BaseModel):
 
 class QuarantineStatusRequest(BaseModel):
     status: Literal["OPEN", "ACKNOWLEDGED", "IGNORED"]
+
+
+class AgentQueryRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    tables: list[str] | None = None
+    run_id: str | None = None
+    as_of: datetime = Field(default=FIN_AS_OF)
 
 
 def get_finance_repository() -> FinanceRepository:
@@ -167,6 +177,43 @@ def create_quality_run(request: QualityRunRequest):
         return repository.persist_quality_run(run)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/agent/query", response_model=FinancialAgentReport)
+def query_financial_agent(request: AgentQueryRequest):
+    repository = get_finance_repository()
+    if request.tables:
+        for table in request.tables:
+            _require_table(repository, table)
+    try:
+        report = FinancialAgent().run(
+            request.question,
+            repository,
+            tables=request.tables,
+            run_id=request.run_id,
+            as_of=request.as_of,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return repository.save_agent_report(report)
+
+
+@router.get("/agent/runs", response_model=list[AgentRunSummary])
+def list_agent_runs(
+    limit: int = Query(default=20, ge=1, le=100),
+    status: str | None = Query(default=None),
+):
+    if status is not None and status not in {"PASS", "WARN", "FAIL", "DEGRADED", "ERROR"}:
+        raise HTTPException(status_code=422, detail=f"Unknown agent status: {status}")
+    return get_finance_repository().list_agent_runs(limit=limit, status=status)
+
+
+@router.get("/agent/runs/{agent_run_id}", response_model=FinancialAgentReport)
+def get_agent_run(agent_run_id: str):
+    report = get_finance_repository().get_agent_report(agent_run_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Agent run not found")
+    return report
 
 
 @router.get("/quality-runs", response_model=list[QualityRunSummary])

@@ -239,3 +239,38 @@ def test_rule_state_persists_across_api_reset(finance_db_path):
 
     run = client.post("/finance/quality-runs", json={"rule_ids": ["FIN-PK-003"]}).json()
     assert run["results"][0]["status"] == "SKIP"
+
+
+def test_financial_agent_query_and_logs(finance_db_path):
+    response = client.post("/finance/agent/query", json={"question": "分析金融交易数据质量"})
+    assert response.status_code == 200
+    report = response.json()
+
+    assert report["status"] == "DEGRADED"
+    assert report["llm_enabled"] is False
+    assert report["fallback_status"] == "llm_disabled"
+    assert report["agent_run_id"].startswith("finagent_")
+    assert report["quality_run"]["quality_score"] == 13
+    assert report["quality_run"]["quarantine_record_count"] == 28
+    assert report["verification"]["passed"] is True
+    assert report["suggestions"]
+    assert all(suggestion["read_only"] is True for suggestion in report["suggestions"])
+    tool_names = [call["tool_name"] for call in report["tool_calls"]]
+    assert "run_quality_checks" in tool_names
+    assert "generate_quality_report" in tool_names
+
+    detail = client.get(f"/finance/agent/runs/{report['agent_run_id']}")
+    assert detail.status_code == 200
+    assert detail.json()["agent_run_id"] == report["agent_run_id"]
+
+    runs = client.get("/finance/agent/runs").json()
+    assert len(runs) == 1
+    assert runs[0]["agent_run_id"] == report["agent_run_id"]
+    assert runs[0]["quality_run_id"] == report["quality_run"]["run_id"]
+
+    assert client.get("/finance/agent/runs?status=DEGRADED").json()[0]["agent_run_id"] == report["agent_run_id"]
+    assert client.get("/finance/agent/runs?status=NOPE").status_code == 422
+    assert client.get("/finance/agent/runs/finagent_missing").status_code == 404
+
+    missing_run = client.post("/finance/agent/query", json={"question": "检查", "run_id": "finrun_missing"})
+    assert missing_run.status_code == 404

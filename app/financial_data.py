@@ -10,8 +10,17 @@ from typing import Any
 
 import pandas as pd
 
+from app.agent_store import AgentStore
 from app.database import ADS_SQL_PATH, DWD_SQL_PATH, DWS_SQL_PATH, ROOT, Database
-from app.models import QualityRule, QualityRunResult, QualityRunSummary, TableColumn, TableSchema
+from app.models import (
+    AgentRunSummary,
+    FinancialAgentReport,
+    QualityRule,
+    QualityRunResult,
+    QualityRunSummary,
+    TableColumn,
+    TableSchema,
+)
 from app.quality_store import QualityStore
 
 FIN_AS_OF = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
@@ -238,6 +247,7 @@ class FinanceRepository:
         self.db.initialize_schema()
         self.quality_store = QualityStore(self.db)
         self.quality_store.sync_rules()
+        self.agent_store = AgentStore(self.db)
         if auto_seed is None:
             auto_seed = os.getenv("FINANCE_AUTO_SEED", "1").lower() not in {"0", "false", "no"}
         if auto_seed:
@@ -265,6 +275,15 @@ class FinanceRepository:
 
     def set_rule_enabled(self, rule_id: str, enabled: bool) -> QualityRule:
         return self.quality_store.set_rule_enabled(rule_id, enabled)
+
+    def save_agent_report(self, report: FinancialAgentReport) -> FinancialAgentReport:
+        return self.agent_store.save(report)
+
+    def get_agent_report(self, agent_run_id: str) -> FinancialAgentReport | None:
+        return self.agent_store.get(agent_run_id)
+
+    def list_agent_runs(self, *, limit: int = 20, status: str | None = None) -> list[AgentRunSummary]:
+        return self.agent_store.list(limit=limit, status=status)
 
     # ----- catalog ---------------------------------------------------------
 

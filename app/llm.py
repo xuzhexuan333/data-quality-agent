@@ -33,6 +33,10 @@ class LLMDataQualityAdvisor:
     def enabled(self) -> bool:
         return bool(self.settings.api_key)
 
+    def post_chat_completion(self, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
+        """Public transport hook used by the finance tool-calling agent."""
+        return self._post_with_retries(body)
+
     def assess(self, profile: DatasetProfile, findings: list[QualityFinding]) -> LLMAssessment:
         if not self.enabled:
             return LLMAssessment(error="OPENAI_API_KEY is not configured")

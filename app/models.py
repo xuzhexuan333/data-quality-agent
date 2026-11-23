@@ -407,3 +407,52 @@ class QuarantinePage(BaseModel):
     limit: int
     offset: int
     items: list[QuarantineRecord] = Field(default_factory=list)
+
+
+class AgentSuggestion(BaseModel):
+    rule_id: str
+    title: str
+    read_only: bool = True
+    root_cause_candidates: list[str] = Field(default_factory=list)
+    suggested_actions: list[str] = Field(default_factory=list)
+    verification_steps: list[str] = Field(default_factory=list)
+    evidence_keys: list[str] = Field(default_factory=list)
+
+
+class AgentVerification(BaseModel):
+    passed: bool
+    issue_count: int
+    issues: list[VerificationIssue] = Field(default_factory=list)
+    checked_rules: list[str] = Field(default_factory=list)
+
+
+class FinancialAgentReport(BaseModel):
+    agent_run_id: str
+    question: str
+    generated_at: datetime
+    status: Literal["PASS", "WARN", "FAIL", "DEGRADED", "ERROR"]
+    llm_enabled: bool
+    fallback_status: str | None = None
+    model: str | None = None
+    final_answer: str
+    tool_calls: list[AgentToolCall] = Field(default_factory=list)
+    quality_run: QualityRunResult | None = None
+    consistency: ConsistencyReport | None = None
+    suggestions: list[AgentSuggestion] = Field(default_factory=list)
+    citations: list[str] = Field(default_factory=list)
+    verification: AgentVerification
+    latency_ms: int = 0
+    tokens: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
+
+
+class AgentRunSummary(BaseModel):
+    agent_run_id: str
+    question: str
+    status: str
+    llm_enabled: bool
+    fallback_status: str | None = None
+    model: str | None = None
+    quality_run_id: str | None = None
+    latency_ms: int = 0
+    created_at: datetime

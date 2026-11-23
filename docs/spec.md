@@ -137,6 +137,23 @@ Run history and quarantine records survive process restarts in SQLite. The defau
 database is `.data/financial_quality.sqlite`, configurable through
 `FINANCE_DB_PATH`.
 
+The finance agent exposes eight read-only tools:
+
+- `get_table_schema`
+- `profile_dataset`
+- `run_quality_checks`
+- `compare_table_counts`
+- `detect_data_drift`
+- `analyze_failed_records`
+- `generate_quality_report`
+- `suggest_data_fix`
+
+Without `OPENAI_API_KEY`, the agent runs a deterministic tool sequence and returns
+`status=DEGRADED` with a complete report. With a key, the LLM selects tools and
+explains evidence; Python remains the only source of computed metrics. Agent reports
+must cite real `rule_id`/`run_id` values and suggestions are always read-only.
+Execution reports are persisted in `agent_execution_logs`.
+
 ## Quality Bar
 
 - Tests must pass locally and in CI.
