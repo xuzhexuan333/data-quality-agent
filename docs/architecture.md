@@ -145,6 +145,32 @@ Good extension points:
 
 Avoid mixing these layers in one large change. A good PR should usually update one dataset, one check, one report behavior, or one dashboard interaction.
 
+## Finance Track (Phase 1)
+
+The finance track adds a second, SQL-first pipeline alongside the legacy pipeline:
+
+```text
+data/finance/ods/*.csv
+  -> SQLite ods_* tables (bootstrap only)
+  -> data/finance/sql/002_dwd.sql
+  -> dwd_* tables
+  -> quality_rules.py (16 typed rules)
+  -> sql_checks.py (15 SQL implementations)
+  -> financial_checks.py (scoring and RuleResult)
+  -> QualityRunResult
+```
+
+Key boundaries:
+
+- CSV seed files are read only during bootstrap; runtime requests read SQLite.
+- Rule execution and profiling use read-only SQLite connections.
+- `FIN-SCH-001` is a schema check driven by metadata; the other 15 rules use SQL.
+- Scoring is severity-weighted and reproducible for a fixed `as_of` timestamp.
+- Phase 1 keeps quality runs in memory; Phase 3 adds durable quality metadata and
+  quarantine records.
+
+The finance API is mounted by `app/financial_api.py`; legacy routes are unchanged.
+
 ## Operational Boundaries
 
 Data Quality Agent does not:

@@ -494,6 +494,160 @@
         "title": "DatasetSummary",
         "type": "object"
       },
+      "FinancialColumnProfile": {
+        "properties": {
+          "column": {
+            "title": "Column",
+            "type": "string"
+          },
+          "dtype": {
+            "title": "Dtype",
+            "type": "string"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "mean_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Value"
+          },
+          "median_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Value"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "missing_count": {
+            "title": "Missing Count",
+            "type": "integer"
+          },
+          "missing_rate": {
+            "title": "Missing Rate",
+            "type": "number"
+          },
+          "numeric_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numeric Count"
+          },
+          "numeric_invalid_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numeric Invalid Count"
+          },
+          "sample_values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sample Values",
+            "type": "array"
+          },
+          "top_values": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Top Values",
+            "type": "array"
+          },
+          "unique_count": {
+            "title": "Unique Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "column",
+          "dtype",
+          "missing_count",
+          "missing_rate",
+          "unique_count"
+        ],
+        "title": "FinancialColumnProfile",
+        "type": "object"
+      },
+      "FinancialTableProfile": {
+        "properties": {
+          "column_count": {
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialColumnProfile"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_name",
+          "layer",
+          "row_count",
+          "column_count",
+          "generated_at"
+        ],
+        "title": "FinancialTableProfile",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -799,6 +953,318 @@
         "title": "QualityReport",
         "type": "object"
       },
+      "QualityRule": {
+        "properties": {
+          "column_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Name"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          },
+          "rule_type": {
+            "$ref": "#/components/schemas/RuleType"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "object"
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_name",
+          "table_name",
+          "rule_type",
+          "severity",
+          "description"
+        ],
+        "title": "QualityRule",
+        "type": "object"
+      },
+      "QualityRunRequest": {
+        "properties": {
+          "as_of": {
+            "default": "2026-08-08T12:00:00Z",
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "rule_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Ids"
+          },
+          "tables": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tables"
+          },
+          "trigger": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "api",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "title": "QualityRunRequest",
+        "type": "object"
+      },
+      "QualityRunResult": {
+        "properties": {
+          "abnormal_record_count": {
+            "title": "Abnormal Record Count",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "error_rules": {
+            "default": 0,
+            "title": "Error Rules",
+            "type": "integer"
+          },
+          "failed_rules": {
+            "title": "Failed Rules",
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "layer_scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Layer Scores",
+            "type": "object"
+          },
+          "passed_rules": {
+            "title": "Passed Rules",
+            "type": "integer"
+          },
+          "quality_score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Quality Score",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scope": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope",
+            "type": "array"
+          },
+          "skipped_rules": {
+            "title": "Skipped Rules",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "WARN",
+              "FAIL",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_rules": {
+            "title": "Total Rules",
+            "type": "integer"
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "api",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "as_of",
+          "scope",
+          "trigger",
+          "started_at",
+          "finished_at",
+          "total_rules",
+          "passed_rules",
+          "failed_rules",
+          "skipped_rules",
+          "quality_score",
+          "abnormal_record_count",
+          "status"
+        ],
+        "title": "QualityRunResult",
+        "type": "object"
+      },
+      "QualityRunSummary": {
+        "properties": {
+          "abnormal_record_count": {
+            "title": "Abnormal Record Count",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "error_rules": {
+            "default": 0,
+            "title": "Error Rules",
+            "type": "integer"
+          },
+          "failed_rules": {
+            "title": "Failed Rules",
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "passed_rules": {
+            "title": "Passed Rules",
+            "type": "integer"
+          },
+          "quality_score": {
+            "title": "Quality Score",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scope": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scope",
+            "type": "array"
+          },
+          "skipped_rules": {
+            "title": "Skipped Rules",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "WARN",
+              "FAIL",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_rules": {
+            "title": "Total Rules",
+            "type": "integer"
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "api",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "as_of",
+          "scope",
+          "trigger",
+          "started_at",
+          "finished_at",
+          "total_rules",
+          "passed_rules",
+          "failed_rules",
+          "skipped_rules",
+          "quality_score",
+          "abnormal_record_count",
+          "status"
+        ],
+        "title": "QualityRunSummary",
+        "type": "object"
+      },
       "ReportVerification": {
         "properties": {
           "checked_rules": {
@@ -874,6 +1340,125 @@
           "recommended_action"
         ],
         "title": "RootCauseHypothesis",
+        "type": "object"
+      },
+      "RuleResult": {
+        "properties": {
+          "checked_count": {
+            "default": 0,
+            "title": "Checked Count",
+            "type": "integer"
+          },
+          "column_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column Name"
+          },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "object"
+          },
+          "failed_count": {
+            "default": 0,
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "failed_record_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Record Keys",
+            "type": "array"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          },
+          "rule_type": {
+            "$ref": "#/components/schemas/RuleType"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "SKIP",
+              "ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_name",
+          "table_name",
+          "rule_type",
+          "severity",
+          "status"
+        ],
+        "title": "RuleResult",
+        "type": "object"
+      },
+      "RuleType": {
+        "enum": [
+          "schema",
+          "not_null",
+          "unique",
+          "range",
+          "enum",
+          "foreign_key",
+          "freshness",
+          "volume",
+          "cross_table",
+          "scd2"
+        ],
+        "title": "RuleType",
+        "type": "string"
+      },
+      "RuleUpdateRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "RuleUpdateRequest",
         "type": "object"
       },
       "Severity": {
@@ -969,6 +1554,85 @@
           "report_type"
         ],
         "title": "StoredRunTrace",
+        "type": "object"
+      },
+      "TableColumn": {
+        "properties": {
+          "data_type": {
+            "title": "Data Type",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nullable": {
+            "title": "Nullable",
+            "type": "boolean"
+          },
+          "primary_key": {
+            "default": false,
+            "title": "Primary Key",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "data_type",
+          "nullable"
+        ],
+        "title": "TableColumn",
+        "type": "object"
+      },
+      "TableSchema": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/TableColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "primary_key": {
+            "title": "Primary Key",
+            "type": "string"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "table_name": {
+            "title": "Table Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table_name",
+          "layer",
+          "description",
+          "primary_key",
+          "row_count"
+        ],
+        "title": "TableSchema",
         "type": "object"
       },
       "ValidationError": {
@@ -1398,6 +2062,442 @@
           }
         },
         "summary": "Create Quality Report"
+      }
+    },
+    "/finance/catalog": {
+      "get": {
+        "operationId": "get_catalog_finance_catalog_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "layer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Layer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TableSchema"
+                  },
+                  "title": "Response Get Catalog Finance Catalog Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Catalog",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/quality-runs": {
+      "get": {
+        "operationId": "list_quality_runs_finance_quality_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Table"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QualityRunSummary"
+                  },
+                  "title": "Response List Quality Runs Finance Quality Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Quality Runs",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "create_quality_run_finance_quality_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityRunResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Quality Run",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/quality-runs/{run_id}": {
+      "get": {
+        "operationId": "get_quality_run_finance_quality_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityRunResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quality Run",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/rules": {
+      "get": {
+        "operationId": "list_rules_finance_rules_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "table_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Table Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rule_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enabled"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QualityRule"
+                  },
+                  "title": "Response List Rules Finance Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rules",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/rules/{rule_id}": {
+      "patch": {
+        "operationId": "update_rule_finance_rules__rule_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityRule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Rule",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/tables/{table_name}/profile": {
+      "get": {
+        "operationId": "get_table_profile_finance_tables__table_name__profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_name",
+            "required": true,
+            "schema": {
+              "title": "Table Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialTableProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Table Profile",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/tables/{table_name}/schema": {
+      "get": {
+        "operationId": "get_table_schema_finance_tables__table_name__schema_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_name",
+            "required": true,
+            "schema": {
+              "title": "Table Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableSchema"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Table Schema",
+        "tags": [
+          "finance"
+        ]
       }
     },
     "/health": {
