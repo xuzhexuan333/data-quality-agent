@@ -127,7 +127,18 @@ The model decides which tools to call, receives JSON tool results, and must call
 
 ### Dashboard Layer
 
-`app/dashboard.py` provides a zero-build demo UI. It is intentionally simple so the backend remains the source of truth.
+`app/dashboard.py` provides a zero-build demo UI for the legacy quality pipeline.
+`app/finance_dashboard.py` provides the finance dashboard:
+
+- `/finance/dashboard`: KPI cards, table/layer scores, trend, recent runs, consistency
+- `/finance/dashboard/quality`: manual runs, rule detail, failed keys, evidence
+- `/finance/dashboard/quarantine`: filters, payload detail, status updates, CSV export
+- `/finance/dashboard/consistency`: ODS/DWD/DWS/ADS checks and reason candidates
+- `/finance/dashboard/agent`: question form, cited answer, suggestions, tool trace
+
+The finance dashboard is plain HTML/CSS/JavaScript with inline SVG charts. It reads
+the same FastAPI endpoints as API clients and has no separate build or frontend
+server.
 
 ### Incident Export Layer
 

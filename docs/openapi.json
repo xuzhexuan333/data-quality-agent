@@ -781,6 +781,105 @@
         "title": "ConsistencyReport",
         "type": "object"
       },
+      "DashboardConsistencySummary": {
+        "properties": {
+          "check_count": {
+            "title": "Check Count",
+            "type": "integer"
+          },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "failed_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Rule Ids",
+            "type": "array"
+          },
+          "passed_count": {
+            "title": "Passed Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "check_count",
+          "passed_count",
+          "failed_count"
+        ],
+        "title": "DashboardConsistencySummary",
+        "type": "object"
+      },
+      "DashboardQuarantineSummary": {
+        "properties": {
+          "by_severity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Severity",
+            "type": "object"
+          },
+          "by_table": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Table",
+            "type": "object"
+          },
+          "open_count": {
+            "default": 0,
+            "title": "Open Count",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "DashboardQuarantineSummary",
+        "type": "object"
+      },
+      "DashboardTrendPoint": {
+        "properties": {
+          "failed_rules": {
+            "title": "Failed Rules",
+            "type": "integer"
+          },
+          "quality_score": {
+            "title": "Quality Score",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "started_at",
+          "quality_score",
+          "status",
+          "failed_rules"
+        ],
+        "title": "DashboardTrendPoint",
+        "type": "object"
+      },
       "DatasetMemorySummary": {
         "properties": {
           "dataset_id": {
@@ -914,6 +1013,84 @@
           "last_loaded_at"
         ],
         "title": "DatasetSummary",
+        "type": "object"
+      },
+      "FinanceDashboardSummary": {
+        "properties": {
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardConsistencySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_by_rule_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Failed By Rule Type",
+            "type": "object"
+          },
+          "failed_by_severity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Failed By Severity",
+            "type": "object"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layer_scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Layer Scores",
+            "type": "object"
+          },
+          "quarantine": {
+            "$ref": "#/components/schemas/DashboardQuarantineSummary"
+          },
+          "rule_pass_rate": {
+            "default": 0.0,
+            "title": "Rule Pass Rate",
+            "type": "number"
+          },
+          "table_scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Table Scores",
+            "type": "object"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "quarantine"
+        ],
+        "title": "FinanceDashboardSummary",
         "type": "object"
       },
       "FinancialAgentReport": {
@@ -3228,6 +3405,156 @@
         ]
       }
     },
+    "/finance/dashboard": {
+      "get": {
+        "operationId": "finance_dashboard_finance_dashboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finance Dashboard",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/dashboard/agent": {
+      "get": {
+        "operationId": "finance_dashboard_agent_finance_dashboard_agent_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finance Dashboard Agent",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/dashboard/consistency": {
+      "get": {
+        "operationId": "finance_dashboard_consistency_finance_dashboard_consistency_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finance Dashboard Consistency",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/dashboard/quality": {
+      "get": {
+        "operationId": "finance_dashboard_quality_finance_dashboard_quality_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finance Dashboard Quality",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/dashboard/quarantine": {
+      "get": {
+        "operationId": "finance_dashboard_quarantine_finance_dashboard_quarantine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finance Dashboard Quarantine",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/dashboard/summary": {
+      "get": {
+        "operationId": "get_dashboard_summary_finance_dashboard_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "trend_limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Trend Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanceDashboardSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dashboard Summary",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/finance/lineage": {
       "get": {
         "operationId": "get_lineage_finance_lineage_get",
@@ -3770,6 +4097,46 @@
       }
     },
     "/finance/quarantine/{record_id}": {
+      "get": {
+        "operationId": "get_quarantine_record_finance_quarantine__record_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuarantineRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quarantine Record",
+        "tags": [
+          "finance"
+        ]
+      },
       "patch": {
         "operationId": "update_quarantine_status_finance_quarantine__record_id__patch",
         "parameters": [

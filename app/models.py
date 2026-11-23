@@ -456,3 +456,39 @@ class AgentRunSummary(BaseModel):
     quality_run_id: str | None = None
     latency_ms: int = 0
     created_at: datetime
+
+
+class DashboardTrendPoint(BaseModel):
+    run_id: str
+    started_at: datetime
+    quality_score: int
+    status: str
+    failed_rules: int
+
+
+class DashboardConsistencySummary(BaseModel):
+    status: str
+    check_count: int
+    passed_count: int
+    failed_count: int
+    failed_rule_ids: list[str] = Field(default_factory=list)
+
+
+class DashboardQuarantineSummary(BaseModel):
+    total: int = 0
+    open_count: int = 0
+    by_severity: dict[str, int] = Field(default_factory=dict)
+    by_table: dict[str, int] = Field(default_factory=dict)
+
+
+class FinanceDashboardSummary(BaseModel):
+    generated_at: datetime
+    latest_run: QualityRunSummary | None = None
+    table_scores: dict[str, int] = Field(default_factory=dict)
+    layer_scores: dict[str, int] = Field(default_factory=dict)
+    rule_pass_rate: float = 0.0
+    failed_by_severity: dict[str, int] = Field(default_factory=dict)
+    failed_by_rule_type: dict[str, int] = Field(default_factory=dict)
+    trend: list[DashboardTrendPoint] = Field(default_factory=list)
+    consistency: DashboardConsistencySummary | None = None
+    quarantine: DashboardQuarantineSummary

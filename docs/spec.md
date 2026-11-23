@@ -154,6 +154,11 @@ explains evidence; Python remains the only source of computed metrics. Agent rep
 must cite real `rule_id`/`run_id` values and suggestions are always read-only.
 Execution reports are persisted in `agent_execution_logs`.
 
+The finance dashboard is served at `/finance/dashboard` with additional pages for
+quality, quarantine, consistency, and agent interactions. `GET
+/finance/dashboard/summary` provides aggregated dashboard data. The UI uses plain
+HTML/CSS/JavaScript and inline SVG; it has no external CDN or build step.
+
 ## Quality Bar
 
 - Tests must pass locally and in CI.

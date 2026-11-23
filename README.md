@@ -24,6 +24,8 @@ and `/business-data`. The finance warehouse is exposed under `/finance`.
   queries, status updates, and CSV export
 - **Finance tool-calling agent**: 8 read-only tools, deterministic fallback when no
   LLM key is configured, cited rule/run evidence, and durable execution logs
+- **Industrial dashboard**: overview, quality-run detail, quarantine workflow,
+  consistency comparison, and agent console with no frontend build step
 - **Pandas profiling**: missingness, unique counts, value distributions, numeric
   statistics, and invalid-value counts
 - **Financial warehouse**: ODS/DWD/DWS/ADS tables in SQLite, built from deterministic
@@ -151,6 +153,12 @@ findings instead of a clean demo.
 | POST | `/finance/agent/query` | Run the finance quality agent |
 | GET | `/finance/agent/runs` | List persisted agent executions |
 | GET | `/finance/agent/runs/{agent_run_id}` | Agent report detail |
+| GET | `/finance/dashboard` | Finance overview page |
+| GET | `/finance/dashboard/summary` | Dashboard KPI/trend JSON |
+| GET | `/finance/dashboard/quality` | Quality-run page |
+| GET | `/finance/dashboard/quarantine` | Quarantine page |
+| GET | `/finance/dashboard/consistency` | Consistency page |
+| GET | `/finance/dashboard/agent` | Agent page |
 
 ## Quality Rules
 
@@ -276,6 +284,21 @@ or `run_id`, and every suggestion is marked `read_only`.
 Agent execution logs are stored in `agent_execution_logs` and can be queried through
 `/finance/agent/runs`.
 
+## Finance Dashboard
+
+Open `http://127.0.0.1:8000/finance/dashboard` for the industrial-style dashboard:
+
+| Page | Content |
+| --- | --- |
+| Overview | score, rule pass rate, anomalies, table/layer scores, trend, recent runs, consistency |
+| Quality | manual trigger, run history, per-rule result, failed keys, evidence |
+| Quarantine | filters, detail payloads, status updates, CSV export |
+| Consistency | ODS/DWD/DWS/ADS checks, metrics, difference keys, reason candidates, lineage |
+| Agent | question form, final answer, citations, suggestions, tool trace |
+
+The UI is plain HTML/CSS/JavaScript with inline SVG charts. It uses the same FastAPI
+endpoints as the API clients, so there is no separate frontend build or server.
+
 ## Optional LLM Agent
 
 The legacy tool-calling agent is enabled only when `OPENAI_API_KEY` is configured:
@@ -307,6 +330,7 @@ app/
   financial_api.py          /finance router
   financial_checks.py       Finance rule engine and scoring
   financial_data.py         Finance warehouse catalog and bootstrap
+  finance_dashboard.py      Finance dashboard aggregation and HTML app
   financial_profiler.py     Pandas profiling
   financial_toolbox.py      8 read-only finance agent tools
   agent_store.py            Durable agent execution logs
@@ -337,8 +361,9 @@ python -m pytest
 
 The core suite covers the legacy report pipeline, API contracts, traces, verifier,
 PostgreSQL adapter, finance rule engine, Pandas profiling, cross-layer consistency,
-data lineage, durable quality metadata, quarantine queries/exports, and the finance
-agent’s tools, fallback, citations, and log persistence.
+data lineage, durable quality metadata, quarantine queries/exports, the finance
+agent’s tools, fallback, citations, and log persistence, and the finance dashboard
+summary/pages.
 
 Generated verification artifacts:
 
@@ -368,7 +393,8 @@ demo.
   quarantine records; quarantine query/status/CSV APIs
 - **Phase 4 (done)**: finance tool-calling agent with 8 read-only tools,
   deterministic fallback, report verification, and durable execution logs
-- **Phase 5**: finance dashboard pages for quality, quarantine, consistency, and agent
+- **Phase 5 (done)**: finance dashboard overview, quality, quarantine, consistency,
+  and agent pages
 - **Phase 6**: documentation, deployment, and full regression
 
 ## Safety and Scope

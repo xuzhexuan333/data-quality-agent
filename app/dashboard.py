@@ -36,6 +36,7 @@ def render_dashboard() -> str:
     <div>
       <select id="dataset"></select>
       <button id="run">Analyze</button>
+      <a href="/finance/dashboard" style="margin-left:12px;color:#4f8cff;font-weight:700;text-decoration:none">Finance Dashboard →</a>
     </div>
   </header>
   <section class="grid">

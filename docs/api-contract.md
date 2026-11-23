@@ -6,7 +6,7 @@ This generated artifact is built from the FastAPI OpenAPI schema. It verifies th
 | --- | ---: |
 | OpenAPI version | `3.1.0` |
 | API title | `Data Quality Agent` |
-| Paths | 30 |
+| Paths | 36 |
 | Required integration endpoints | 6 |
 
 ## Required Endpoints

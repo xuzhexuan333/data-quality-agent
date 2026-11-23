@@ -7,10 +7,12 @@ from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from app.consistency_checker import ConsistencyChecker
 from app.data_lineage import build_lineage_graph, impact_for_table
+from app.finance_dashboard import build_dashboard_summary, render_finance_dashboard
 from app.financial_agent import FinancialAgent
 from app.financial_checks import FinancialQualityEngine
 from app.financial_data import FIN_AS_OF, FinanceRepository, list_layers
@@ -18,6 +20,7 @@ from app.financial_profiler import FinancialProfiler
 from app.models import (
     AgentRunSummary,
     ConsistencyReport,
+    FinanceDashboardSummary,
     FinancialAgentReport,
     FinancialTableProfile,
     LineageGraph,
@@ -321,3 +324,41 @@ def update_quarantine_status(record_id: int, request: QuarantineStatusRequest):
     if record is None:
         raise HTTPException(status_code=404, detail="Quarantine record not found")
     return record
+
+
+@router.get("/quarantine/{record_id}", response_model=QuarantineRecord)
+def get_quarantine_record(record_id: int):
+    record = QuarantineService(get_finance_repository()).get_record(record_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Quarantine record not found")
+    return record
+
+
+@router.get("/dashboard/summary", response_model=FinanceDashboardSummary)
+def get_dashboard_summary(trend_limit: int = Query(default=20, ge=1, le=100)):
+    return build_dashboard_summary(get_finance_repository(), trend_limit=trend_limit)
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def finance_dashboard():
+    return render_finance_dashboard("overview")
+
+
+@router.get("/dashboard/quality", response_class=HTMLResponse)
+def finance_dashboard_quality():
+    return render_finance_dashboard("quality")
+
+
+@router.get("/dashboard/quarantine", response_class=HTMLResponse)
+def finance_dashboard_quarantine():
+    return render_finance_dashboard("quarantine")
+
+
+@router.get("/dashboard/consistency", response_class=HTMLResponse)
+def finance_dashboard_consistency():
+    return render_finance_dashboard("consistency")
+
+
+@router.get("/dashboard/agent", response_class=HTMLResponse)
+def finance_dashboard_agent():
+    return render_finance_dashboard("agent")

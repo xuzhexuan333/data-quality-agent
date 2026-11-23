@@ -197,6 +197,11 @@ def test_finance_quarantine_api_and_csv(finance_db_path):
     assert filtered_payload["total"] == 1
     assert filtered_payload["items"][0]["record_key"] == "TXN000001"
     assert filtered_payload["items"][0]["layer"] == "ods"
+    record_id = filtered_payload["items"][0]["id"]
+    single = client.get(f"/finance/quarantine/{record_id}")
+    assert single.status_code == 200
+    assert single.json()["record_key"] == "TXN000001"
+    assert client.get("/finance/quarantine/999999").status_code == 404
 
     page = client.get("/finance/quarantine?limit=5&offset=5").json()
     assert page["total"] == 28
