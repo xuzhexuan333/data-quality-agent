@@ -18,6 +18,7 @@ from app.traces import RunTraceStore
 
 app = FastAPI(title="Data Quality Agent", version="1.0.0")
 app.include_router(finance_router)
+
 agent = DataQualityAgent()
 llm_agent = LLMDataQualityAgent()
 profiler = DatasetProfiler()
